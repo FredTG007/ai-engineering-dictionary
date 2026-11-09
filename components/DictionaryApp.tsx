@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { useLearnedTerms } from "@/hooks/useLearnedTerms";
 import { usePalette } from "@/hooks/usePalette";
 import { useTermSelection } from "@/hooks/useTermSelection";
@@ -16,6 +17,7 @@ import { PaletteSwitcher } from "./chrome/PaletteSwitcher";
 import { SoundToggle } from "./chrome/SoundToggle";
 import { ViewToggle } from "./chrome/ViewToggle";
 import { SubwayMapView } from "./map/SubwayMapView";
+import { Subway3dView } from "./map3d/Subway3dView";
 import { TermPanel } from "./panel/TermPanel";
 import { WelcomeCard } from "./panel/WelcomeCard";
 import { SearchBox } from "./search/SearchBox";
@@ -34,7 +36,7 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
   const colourOf = useCallback((trackId: string) => tracksById.get(trackId)?.colour ?? "currentColor", [tracksById]);
 
   const { selectedSlug, selectTerm } = useTermSelection(isKnownSlug);
-  const { view, setView } = useView();
+  const { view, mapView, setView } = useView();
   const { palette, setPaletteId } = usePalette();
   const { muted, toggleMuted, play } = useUiSound();
   const { learned, toggleLearned } = useLearnedTerms(isKnownSlug);
@@ -52,13 +54,15 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
 
   const openOnMap = useCallback(
     (slug: string) => {
-      setView("map");
+      setView(mapView);
       selectWithSound(slug);
     },
-    [setView, selectWithSound],
+    [setView, mapView, selectWithSound],
   );
 
   const hoverWithSound = useCallback((slug: string | null) => slug && play("hover"), [play]);
+  const closeTerm = useCallback(() => selectTerm(null), [selectTerm]);
+  useEscapeKey(closeTerm, selectedSlug !== null);
 
   const selectedTerm = selectedSlug ? termsBySlug.get(selectedSlug) : undefined;
   const linesList = (
@@ -74,7 +78,7 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
   const header = (
     <Header>
       <SearchBox search={search} onSelect={openOnMap} />
-      <ViewToggle view={view} onChange={setView} />
+      <ViewToggle view={view} mapView={mapView} onChange={setView} />
       <PaletteSwitcher activeId={palette.id} onChange={setPaletteId} />
       <SoundToggle muted={muted} onToggle={toggleMuted} />
     </Header>
@@ -89,18 +93,20 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
     );
   }
 
+  const mapProps = {
+    map,
+    startSlug: orderedSlugs[0],
+    colourOf,
+    selectedSlug,
+    learned,
+    focusedTrackId,
+    onSelect: selectWithSound,
+    onHover: hoverWithSound,
+  };
+
   return (
-    <div className="app" data-view="map" data-panel-open={Boolean(selectedTerm)}>
-      <SubwayMapView
-        map={map}
-        startSlug={orderedSlugs[0]}
-        colourOf={colourOf}
-        selectedSlug={selectedSlug}
-        learned={learned}
-        focusedTrackId={focusedTrackId}
-        onSelect={selectWithSound}
-        onHover={hoverWithSound}
-      />
+    <div className="app" data-view={view} data-panel-open={Boolean(selectedTerm)}>
+      {view === "3d" ? <Subway3dView {...mapProps} tracks={tracks} paletteId={palette.id} /> : <SubwayMapView {...mapProps} />}
       {header}
       {selectedTerm ? (
         <>
@@ -118,7 +124,7 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
             titleOf={titleOf}
             onToggleLearned={() => toggleLearned(selectedTerm.slug)}
             onSelect={selectWithSound}
-            onClose={() => selectTerm(null)}
+            onClose={closeTerm}
             onExpand={() => play("open")}
           />
         </>
@@ -131,7 +137,7 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
           firstTitle={titleOf(orderedSlugs[0])}
           onStart={selectWithSound}
           lines={linesList}
-          footer={<Footer />}
+          footer={<Footer mapView={mapView} onChangeView={setView} />}
         />
       )}
     </div>

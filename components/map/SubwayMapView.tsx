@@ -17,7 +17,7 @@ const FOCUS_SCALE = 1.15;
 const FIT_MIN_SCALE = 0.6;
 const BUTTON_ZOOM_STEP = 1.3;
 
-interface SubwayMapViewProps {
+export interface SubwayMapViewProps {
   map: SubwayMap;
   /** Station that gets the "start here" note. */
   startSlug: string;
