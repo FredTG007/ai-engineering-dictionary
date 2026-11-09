@@ -22,3 +22,12 @@
 - **No per-term static pages:** term views are client-side (`/?term=slug`), so search engines index only the home page.
 - **Progress lives in one browser** (localStorage). There are no accounts and no sync.
 - No deployment and no git remote set up (as requested).
+
+## v3: 3D layered subway (branch `v3-3d-subway`)
+
+- **What it is:** the home view is now a React Three Fiber scene. Each of the 8 tracks is a tube on its own deck (a translucent paper sheet), stacked 1.5 units apart. Stations come from the same placements as the 2D map; interchanges appear on each deck they serve, joined by a thin vertical stem. `?view=map` is the 2D map, `?view=study` the flashcards; the header button switches 3D and 2D.
+- **Code:** pure model in `lib/map3d/` (decks, rounded corners, label declutter, camera framing, picking; all unit-tested), scene in `components/map3d/` (loaded with `next/dynamic`, `ssr:false`, so three.js stays out of the 2D and study pages). `lib/view/` holds the view names.
+- **Performance choices:** `frameloop="demand"` (0 draw calls while idle, measured), one instanced mesh for all stations, DPR capped (2 desktop, 1.5 phone), no antialiasing, fewer segments and thicker lines on coarse-pointer devices, narrow screens crop the overview rather than shrink labels.
+- **Labels:** billboarded drei `Text` with a vendored font (no CDN). They are decluttered per frame: a label whose spot is taken is left out until you zoom or move, so no two labels overlap. The selected, hovered, line-name and interchange labels win.
+- **Fallbacks:** no WebGL, an error in the scene or lost GPU context shows the 2D map with a notice. Station list for keyboards and screen readers (focus it with Tab). Reduced motion makes the camera jump.
+- **Known issues:** the header still says "Switch to 2D map" while the WebGL fallback is already showing it; real-phone GPU performance is unmeasured (only software rendering was tested); the overview hides labels that would overlap, so about half the station names show until you zoom.

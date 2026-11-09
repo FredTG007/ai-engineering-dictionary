@@ -28,7 +28,7 @@ function LineTube({ line, quality, dimmed }: { line: Line3d; quality: RenderQual
   );
   return (
     <mesh>
-      <tubeGeometry args={[curve, curve.pieces, TUBE_RADIUS, quality.tubeSides, false]} />
+      <tubeGeometry args={[curve, curve.pieces, TUBE_RADIUS * quality.lineWeight, quality.tubeSides, false]} />
       <meshLambertMaterial color={line.colour} transparent={dimmed} opacity={dimmed ? DIMMED_OPACITY : 1} />
     </mesh>
   );

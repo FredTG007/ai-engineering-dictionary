@@ -4,16 +4,15 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, type Ref 
 import { Box3, Vector3, type PerspectiveCamera } from "three";
 import { overlayInsets } from "@/components/map/overlayInsets";
 import type { Insets, Size } from "@/lib/map/viewport";
-import { CAMERA_FOV, distanceToFit, freeAreaCentre } from "@/lib/map3d/cameraFraming";
+import { freeAreaCentre } from "@/lib/map3d/cameraFraming";
 import type { SceneExtent, Vec3 } from "@/lib/map3d/types";
+import { useOverviewDistance } from "./useOverviewDistance";
 
 /** The overview looks from the south-west, high enough to see every deck's plan. */
 const OVERVIEW_AZIMUTH = -0.4;
 const OVERVIEW_POLAR = 0.95;
-/** The extent is a loose sphere around a flat stack; the stack itself needs less room. */
-const OVERVIEW_TIGHTNESS = 0.7;
 /** How close the camera flies to a selected station: near enough to read its neighbours. */
-const STATION_DISTANCE = 13;
+const STATION_DISTANCE = 16;
 const MIN_DISTANCE = 4;
 /** How far past the overview the reader may zoom out. */
 const ZOOM_OUT_ALLOWANCE = 1.3;
@@ -49,7 +48,7 @@ export function CameraRig({ ref, extent, focus, termOpen, instant }: CameraRigPr
   const size = useThree((state) => state.size);
   const invalidate = useThree((state) => state.invalidate);
   const insets = useMemo(() => overlayInsets(size, termOpen), [size, termOpen]);
-  const overviewDistance = distanceToFit(extent.radius * OVERVIEW_TIGHTNESS, size, insets, CAMERA_FOV);
+  const overviewDistance = useOverviewDistance(extent, termOpen);
 
   useLensCentredOnFreeArea(camera, size, insets, invalidate);
   usePanLimits(controls, extent);

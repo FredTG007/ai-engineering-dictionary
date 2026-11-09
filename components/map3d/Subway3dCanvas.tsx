@@ -14,6 +14,7 @@ import { ContextLossWatch } from "./scene/ContextLossWatch";
 import { DeckSlabs } from "./scene/DeckSlabs";
 import { InterchangeStems } from "./scene/InterchangeStems";
 import { LineTubes } from "./scene/LineTubes";
+import { PaperHaze } from "./scene/PaperHaze";
 import { SceneLabels } from "./scene/SceneLabels";
 import { sceneLabels } from "./scene/sceneLabels";
 import { SceneLights } from "./scene/SceneLights";
@@ -23,9 +24,6 @@ import { StationPointer } from "./scene/StationPointer";
 import { useSceneColours } from "./useSceneColours";
 
 const BUTTON_ZOOM_STEP = 1.3;
-/** Paper haze: the scene fades into the page between these multiples of its radius. */
-const FOG_STARTS = 2.2;
-const FOG_ENDS = 7;
 
 export interface Subway3dCanvasProps {
   map: SubwayMap;
@@ -79,7 +77,7 @@ export function Subway3dCanvas(props: Subway3dCanvasProps) {
         camera={{ fov: CAMERA_FOV, near: 0.5, far: 400 }}
         onCreated={({ gl }) => describeCanvas(gl.domElement)}
       >
-        <fog attach="fog" args={[colours.page, subway.extent.radius * FOG_STARTS, subway.extent.radius * FOG_ENDS]} />
+        <PaperHaze colour={colours.page} extent={subway.extent} termOpen={selectedSlug !== null} />
         <SceneLights colours={colours} />
         <DeckSlabs lines={subway.lines} colours={colours} focusedTrackId={focusedTrackId} />
         <LineTubes lines={subway.lines} quality={quality} focusedTrackId={focusedTrackId} />
