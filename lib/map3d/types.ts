@@ -100,7 +100,9 @@ export interface Cluster3d {
   colour: string;
   centre: Vec3;
   radius: number;
-  /** The track's stations in order, from the core outwards. */
+  /** The track's terms in learning order. */
+  slugs: string[];
+  /** Where each of those terms is drawn, in the same order, clockwise round the ring. */
   path: Vec3[];
   /** Specks scattered around the cluster, for atmosphere only. */
   dust: Vec3[];
@@ -109,6 +111,9 @@ export interface Cluster3d {
 /** An arch joining an interchange's nodes in two clusters. */
 export interface Bridge3d {
   slug: string;
+  /** The two nodes of the term that the arch joins. */
+  from: StationNode;
+  to: StationNode;
   /** Points along the arch, from one cluster to the other. */
   arch: Vec3[];
 }

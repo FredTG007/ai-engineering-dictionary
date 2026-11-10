@@ -4,6 +4,7 @@ import type { Point } from "@/lib/map/types";
 import { pickStation, type ScreenNode } from "@/lib/map3d/pickStation";
 import type { Station3d } from "@/lib/map3d/types";
 import { projectToScreen } from "./projection";
+import type { LiveLayout } from "./useSpringLayout";
 
 /** How close, in pixels, a pointer must be to a station to hit it; fingers get more room. */
 const MOUSE_REACH = 18;
@@ -13,6 +14,8 @@ const CLICK_SLOP = 6;
 
 interface StationPointerProps {
   stations: Station3d[];
+  /** Where each node is right now, which is where it can be hit. */
+  layout: LiveLayout;
   onHover: (slug: string | null) => void;
   onSelect: (slug: string) => void;
 }
@@ -22,7 +25,7 @@ interface StationPointerProps {
  * comparing the pointer with each node's place on screen. It needs no
  * raycast, and gives small or far-away stations a generous hit area.
  */
-export function StationPointer({ stations, onHover, onSelect }: StationPointerProps) {
+export function StationPointer({ stations, layout, onHover, onSelect }: StationPointerProps) {
   const canvas = useThree((state) => state.gl.domElement);
   const get = useThree((state) => state.get);
 
@@ -36,7 +39,7 @@ export function StationPointer({ stations, onHover, onSelect }: StationPointerPr
       const { camera, size } = get();
       const nodes: ScreenNode[] = stations.flatMap((station) =>
         station.nodes.flatMap((node) => {
-          const spot = projectToScreen(node.position, camera, size);
+          const spot = projectToScreen(layout.positionOf(node), camera, size);
           return spot ? [{ slug: node.slug, screen: spot.screen }] : [];
         }),
       );
@@ -72,7 +75,7 @@ export function StationPointer({ stations, onHover, onSelect }: StationPointerPr
       canvas.removeEventListener("pointerup", handleUp);
       canvas.removeEventListener("pointerleave", handleLeave);
     };
-  }, [canvas, get, stations, onHover, onSelect]);
+  }, [canvas, get, stations, layout, onHover, onSelect]);
 
   return null;
 }

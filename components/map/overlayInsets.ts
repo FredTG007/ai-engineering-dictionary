@@ -28,3 +28,11 @@ export function overlayInsets(view: Size, termOpen: boolean): Insets {
     left: 0,
   };
 }
+
+/** On small screens the 3D map's tour, layout and zoom buttons take a row just above the sheet. */
+const MOBILE_CONTROLS_HEIGHT = 48;
+
+/** How much of the map above the panel the 3D map's own buttons cover. The welcome sheet is shorter than the share kept for a sheet, so its row already falls inside the inset. */
+export function controlsRowHeight(view: Size, termOpen: boolean): number {
+  return view.width >= DESKTOP_MIN_WIDTH || !termOpen ? 0 : MOBILE_CONTROLS_HEIGHT;
+}

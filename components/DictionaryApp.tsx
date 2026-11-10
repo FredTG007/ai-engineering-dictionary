@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { useLearnedTerms } from "@/hooks/useLearnedTerms";
 import { usePalette } from "@/hooks/usePalette";
 import { useTermSelection } from "@/hooks/useTermSelection";
 import { useUiSound } from "@/hooks/useUiSound";
+import { useVisitedTerms } from "@/hooks/useVisitedTerms";
 import { useView } from "@/hooks/useView";
 import { audioUrl } from "@/lib/audio/audioManifest";
 import { progressByTrack } from "@/lib/progress/trackProgress";
@@ -30,6 +31,7 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
   const tracksById = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
   const orderedSlugs = useMemo(() => terms.map((term) => term.slug), [terms]);
   const narrated = useMemo(() => new Set(audioSlugs), [audioSlugs]);
+  const links = useMemo(() => new Map(terms.map((term) => [term.slug, { outgoing: term.outgoingSlugs, incoming: term.incomingSlugs }])), [terms]);
   const search = useMemo(() => createTermSearch(terms), [terms]);
   const isKnownSlug = useCallback((slug: string) => termsBySlug.has(slug), [termsBySlug]);
   const titleOf = useCallback((slug: string) => termsBySlug.get(slug)?.title ?? slug, [termsBySlug]);
@@ -40,6 +42,7 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
   const { palette, setPaletteId } = usePalette();
   const { muted, toggleMuted, play } = useUiSound();
   const { learned, toggleLearned } = useLearnedTerms(isKnownSlug);
+  const { visited, markVisited } = useVisitedTerms(isKnownSlug);
   const [focusedTrackId, setFocusedTrackId] = useState<string | null>(null);
   const [threeDimensionsFailed, setThreeDimensionsFailed] = useState(false);
   const reportFallback = useCallback(() => setThreeDimensionsFailed(true), []);
@@ -65,6 +68,12 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
 
   const hoverWithSound = useCallback((slug: string | null) => slug && play("hover"), [play]);
   const closeTerm = useCallback(() => selectTerm(null), [selectTerm]);
+
+  /** Opening a term by any route (a star, search, a link, a tour stop, the address bar) counts as a visit; only "Mark as learned" counts as learning. */
+  useEffect(() => {
+    if (selectedSlug) markVisited(selectedSlug);
+  }, [selectedSlug, markVisited]);
+
   useEscapeKey(closeTerm, selectedSlug !== null);
 
   const selectedTerm = selectedSlug ? termsBySlug.get(selectedSlug) : undefined;
@@ -109,7 +118,23 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
 
   return (
     <div className="app" data-view={view} data-panel-open={Boolean(selectedTerm)}>
-      {view === "3d" ? <Subway3dView {...mapProps} tracks={tracks} curriculum={orderedSlugs} paletteId={palette.id} onFallback={reportFallback} /> : <SubwayMapView {...mapProps} />}
+      {view === "3d" ? (
+        <Subway3dView
+          {...mapProps}
+          tracks={tracks}
+          curriculum={orderedSlugs}
+          links={links}
+          narratedSlugs={narrated}
+          visited={visited}
+          muted={muted}
+          onToggleMuted={toggleMuted}
+          onTourStop={selectTerm}
+          paletteId={palette.id}
+          onFallback={reportFallback}
+        />
+      ) : (
+        <SubwayMapView {...mapProps} />
+      )}
       {header}
       {selectedTerm ? (
         <>

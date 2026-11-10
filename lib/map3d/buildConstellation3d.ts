@@ -82,7 +82,7 @@ function createCluster(track: Track, centre: Vec3, radius: number, index: number
     const reach = radius * DUST_REACH * Math.sqrt(random());
     return { x: centre.x + reach * Math.cos(bearing), y: centre.y + DUST_DEPTH * (random() - 0.5), z: centre.z + reach * Math.sin(bearing) };
   });
-  return { trackId: track.id, colour: track.colour, centre, radius, path, dust };
+  return { trackId: track.id, colour: track.colour, centre, radius, slugs: track.slugs, path, dust };
 }
 
 type NodeLookup = (trackId: string, slug: string) => Vec3 | undefined;
@@ -104,10 +104,14 @@ function createStation(station: MapStation, clusters: Cluster3d[], placeOf: Node
 
 /** One arch between each pair of neighbouring nodes of an interchange. */
 function bridgesOf(station: Station3d): Bridge3d[] {
-  return station.nodes.slice(1).map((node, index) => ({ slug: station.slug, arch: archBetween(station.nodes[index].position, node.position) }));
+  return station.nodes.slice(1).map((to, index) => {
+    const from = station.nodes[index];
+    return { slug: station.slug, from, to, arch: archBetween(from.position, to.position) };
+  });
 }
 
-function archBetween(from: Vec3, to: Vec3): Vec3[] {
+/** Pure: points along an arch from one point to another, highest in the middle. */
+export function archBetween(from: Vec3, to: Vec3): Vec3[] {
   const rise = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) * ARCH_RISE;
   return Array.from({ length: ARCH_PIECES + 1 }, (_, piece) => {
     const along = piece / ARCH_PIECES;

@@ -1,6 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useContext, useLayoutEffect, useRef } from "react";
-import { glide } from "@/lib/map3d/motion";
+import { frameSeconds, glide } from "@/lib/map3d/motion";
 import { ReducedMotion } from "./ReducedMotion";
 
 /**
@@ -13,6 +13,7 @@ export function useGlide(target: number, apply: (value: number) => void, smoothT
   const instant = useContext(ReducedMotion);
   const invalidate = useThree((state) => state.invalidate);
   const value = useRef(from);
+  const underway = useRef(false);
   const latestApply = useRef(apply);
 
   useLayoutEffect(() => {
@@ -22,8 +23,12 @@ export function useGlide(target: number, apply: (value: number) => void, smoothT
   });
 
   useFrame((_, delta) => {
-    if (value.current === target) return;
-    value.current = instant ? target : glide(value.current, target, smoothTime, delta);
+    if (value.current === target) {
+      underway.current = false;
+      return;
+    }
+    value.current = instant ? target : glide(value.current, target, smoothTime, frameSeconds(delta, underway.current));
+    underway.current = true;
     latestApply.current(value.current);
     invalidate();
   });

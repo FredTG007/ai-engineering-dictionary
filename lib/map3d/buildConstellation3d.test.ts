@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildConstellation3d } from "./buildConstellation3d";
+import { archBetween, buildConstellation3d } from "./buildConstellation3d";
 import { FIXTURE_MAP, FIXTURE_TRACKS } from "./formatFixture";
 import type { Vec3 } from "./types";
 
@@ -44,4 +44,12 @@ test("each cluster is named at its centre and offers a region that holds its sta
 
 test("the layout is the same every time", () => {
   assert.deepEqual(buildConstellation3d(FIXTURE_TRACKS, FIXTURE_MAP), sky);
+});
+
+test("a cluster knows which term each point of its path is, and a bridge which nodes it joins", () => {
+  assert.deepEqual(sky.clusters[1].slugs, ["b", "d", "e"]);
+  assert.equal(sky.clusters[1].slugs.length, sky.clusters[1].path.length);
+  const [bridge] = sky.bridges.filter((candidate) => candidate.slug === "b");
+  assert.deepEqual([bridge.from.trackId, bridge.to.trackId], ["red", "blue"]);
+  assert.deepEqual(archBetween(bridge.from.position, bridge.to.position), bridge.arch);
 });

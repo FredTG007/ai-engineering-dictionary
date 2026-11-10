@@ -7,6 +7,7 @@ import {
   MIN_LABELLED_MARKER_PIXELS,
   PINNED_PRIORITY,
   declutterLabels,
+  labelFloor,
   labelPriority,
   labelPixelSize,
   placeLabel,
@@ -96,7 +97,7 @@ test("with no side free a label is left out, the lower priority one first", () =
 
 test("a line's name may sit on other stations' markers when no side is clear of them, but never on another label", () => {
   const crowd = crowdAround({ x: 100, y: 100 });
-  const lineName = labelPriority({ selected: false, hovered: false, lineName: true, onFocusedLine: false, start: false, interchange: false });
+  const lineName = labelPriority({ selected: false, hovered: false, lineName: true, onFocusedLine: false, related: false, start: false, interchange: false, reached: false });
   const drawn = declutterLabels([...crowd, request("name", { priority: lineName }), request("other name", { priority: lineName, distance: 20 })]);
   assert.deepEqual(labelled(drawn), ["name", "other name"]);
   const [first, second] = drawn;
@@ -135,20 +136,45 @@ test("a measured width replaces the generous estimate, so labels pack tighter", 
   assert.ok(measured.box.right < estimated.box.right);
 });
 
-test("selected beats hovered beats line names beats the focused line beats the curriculum's start beats interchanges beats the rest", () => {
-  const none = { selected: false, hovered: false, lineName: false, onFocusedLine: false, start: false, interchange: false };
+test("selected beats hovered beats line names beats the focused line beats the curriculum's start beats interchanges beats reached terms beats the rest", () => {
+  const none = { selected: false, hovered: false, lineName: false, onFocusedLine: false, related: false, start: false, interchange: false, reached: false };
   const ranked = [
     labelPriority({ ...none, selected: true, hovered: true }),
     labelPriority({ ...none, hovered: true, lineName: true }),
     labelPriority({ ...none, lineName: true, onFocusedLine: true }),
     labelPriority({ ...none, onFocusedLine: true, start: true }),
     labelPriority({ ...none, start: true, interchange: true }),
-    labelPriority({ ...none, interchange: true }),
+    labelPriority({ ...none, interchange: true, reached: true }),
+    labelPriority({ ...none, reached: true }),
     labelPriority(none),
   ];
   assert.deepEqual(ranked, [...ranked].sort((a, b) => b - a));
   assert.equal(new Set(ranked).size, ranked.length);
   assert.ok(ranked[1] >= PINNED_PRIORITY && ranked[2] < PINNED_PRIORITY);
+});
+
+test("a term related to the selection ranks with the focused line, above the start", () => {
+  const none = { selected: false, hovered: false, lineName: false, onFocusedLine: false, related: false, start: false, interchange: false, reached: false };
+  assert.equal(labelPriority({ ...none, related: true }), labelPriority({ ...none, onFocusedLine: true }));
+  assert.ok(labelPriority({ ...none, related: true }) > labelPriority({ ...none, start: true }));
+});
+
+test("a reached term is labelled from far out, where an ordinary one is not", () => {
+  const none = { selected: false, hovered: false, lineName: false, onFocusedLine: false, related: false, start: false, interchange: false, reached: false };
+  const speck = { stationPixels: MIN_LABELLED_MARKER_PIXELS - 1 };
+  const drawn = declutterLabels([
+    request("reached", { ...speck, priority: labelPriority({ ...none, reached: true }) }),
+    request("ordinary", { ...speck, station: { x: 100, y: 300 }, priority: labelPriority(none) }),
+  ]);
+  assert.deepEqual(ids(drawn), ["reached"]);
+});
+
+test("on a phone, labels with standing are kept a size larger; on a desktop nothing changes", () => {
+  assert.ok(labelFloor(1, 390) > MIN_LABEL_PIXELS);
+  assert.equal(labelFloor(0, 390), MIN_LABEL_PIXELS);
+  assert.equal(labelFloor(4, 1440), MIN_LABEL_PIXELS);
+  assert.equal(labelPixelSize(1000, labelFloor(4, 390)), labelFloor(4, 390));
+  assert.equal(labelPixelSize(1, labelFloor(4, 390)), MAX_LABEL_PIXELS);
 });
 
 test("a marker drawn bigger than on the 2D map pushes its label further out", () => {

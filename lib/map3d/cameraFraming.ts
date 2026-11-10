@@ -73,14 +73,15 @@ export function cameraPosition({ target, distance, azimuth, polar }: CameraPose)
   return { x: target.x + back.x * distance, y: target.y + back.y * distance, z: target.z + back.z * distance };
 }
 
-interface CameraBasis {
+export interface CameraBasis {
   right: Vec3;
   up: Vec3;
   /** From the target towards the camera. */
   back: Vec3;
 }
 
-function cameraBasis({ azimuth, polar }: OrbitAngles): CameraBasis {
+/** Pure: which way is right, up and back for a camera at the given angles. */
+export function cameraBasis({ azimuth, polar }: OrbitAngles): CameraBasis {
   const back = { x: Math.sin(polar) * Math.sin(azimuth), y: Math.cos(polar), z: Math.sin(polar) * Math.cos(azimuth) };
   const right = { x: Math.cos(azimuth), y: 0, z: -Math.sin(azimuth) };
   const up = { x: back.y * right.z - back.z * right.y, y: back.z * right.x - back.x * right.z, z: back.x * right.y - back.y * right.x };

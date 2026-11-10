@@ -6,6 +6,7 @@ import { SubwayMapView, type SubwayMapViewProps } from "@/components/map/SubwayM
 import { useFormat } from "@/hooks/useFormat";
 import { useWebglSupport } from "@/hooks/useWebglSupport";
 import type { Track } from "@/lib/map/types";
+import type { TermLinks } from "@/lib/map3d/relatedTerms";
 import { SceneErrorBoundary } from "./SceneErrorBoundary";
 import { StationList } from "./StationList";
 
@@ -18,6 +19,16 @@ interface Subway3dViewProps extends SubwayMapViewProps {
   tracks: Track[];
   /** Every slug in learning order. */
   curriculum: string[];
+  /** Which terms link to which, by slug. */
+  links: ReadonlyMap<string, TermLinks>;
+  /** Terms with recorded narration. */
+  narratedSlugs: ReadonlySet<string>;
+  /** Terms the reader has opened. */
+  visited: ReadonlySet<string>;
+  muted: boolean;
+  onToggleMuted: () => void;
+  /** A tour has landed on a term, which should now be opened. */
+  onTourStop: (slug: string) => void;
   paletteId: string;
   /** Told once the 2D map has taken the scene's place, so the header stops offering it. */
   onFallback: () => void;
@@ -27,7 +38,7 @@ interface Subway3dViewProps extends SubwayMapViewProps {
  * The 3D map when the device can draw it, otherwise the 2D map with a short
  * notice. The scene itself is loaded on demand.
  */
-export function Subway3dView({ tracks, curriculum, paletteId, onFallback, ...mapProps }: Subway3dViewProps) {
+export function Subway3dView({ tracks, curriculum, links, narratedSlugs, visited, muted, onToggleMuted, onTourStop, paletteId, onFallback, ...mapProps }: Subway3dViewProps) {
   const webgl = useWebglSupport();
   const { format, setFormat } = useFormat();
   const [sceneGone, setSceneGone] = useState(false);
@@ -47,14 +58,20 @@ export function Subway3dView({ tracks, curriculum, paletteId, onFallback, ...map
         map={mapProps.map}
         tracks={tracks}
         curriculum={curriculum}
+        links={links}
+        narratedSlugs={narratedSlugs}
         format={format}
         onFormatChange={setFormat}
         paletteId={paletteId}
         selectedSlug={mapProps.selectedSlug}
+        visited={visited}
         learned={mapProps.learned}
         focusedTrackId={mapProps.focusedTrackId}
+        muted={muted}
+        onToggleMuted={onToggleMuted}
         onSelect={mapProps.onSelect}
         onHover={mapProps.onHover}
+        onTourStop={onTourStop}
         onContextLost={giveUp}
       />
       <StationList stations={mapProps.map.stations} selectedSlug={mapProps.selectedSlug} learned={mapProps.learned} onSelect={mapProps.onSelect} />

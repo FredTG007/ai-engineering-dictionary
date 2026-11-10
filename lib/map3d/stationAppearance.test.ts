@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stationAppearance, type StationState } from "./stationAppearance";
 
-const plain: StationState = { interchange: false, learned: false, dimmed: false, hovered: false, selected: false };
+const plain: StationState = { interchange: false, learned: false, dimmed: false, receded: false, hovered: false, selected: false };
 
 test("a plain station is ringed in its line's colour with paper showing through", () => {
-  assert.deepEqual(stationAppearance(plain), { rim: "line", centre: "page", faded: false, lit: false, scale: 1 });
+  assert.deepEqual(stationAppearance(plain), { rim: "line", centre: "page", fade: 0, lit: false, scale: 1 });
 });
 
 test("an interchange is ringed in ink", () => {
@@ -17,7 +17,14 @@ test("a learned station is filled in", () => {
 });
 
 test("a station off the focused line fades", () => {
-  assert.equal(stationAppearance({ ...plain, dimmed: true }).faded, true);
+  assert.equal(stationAppearance({ ...plain, dimmed: true }).fade, 1);
+});
+
+test("a station outside the selection's circle recedes, less than one off the focused line", () => {
+  const receded = stationAppearance({ ...plain, receded: true });
+  const dimmed = stationAppearance({ ...plain, dimmed: true, receded: true });
+  assert.ok(receded.fade > 0 && receded.fade < dimmed.fade);
+  assert.equal(dimmed.fade, 1);
 });
 
 test("hovered and selected stations grow, hover the most", () => {

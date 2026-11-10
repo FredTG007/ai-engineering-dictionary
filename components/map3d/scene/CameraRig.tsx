@@ -1,6 +1,6 @@
 import { CameraControls, type CameraControlsImpl } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, type Ref } from "react";
+import { useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref } from "react";
 import { Box3, Vector3, type PerspectiveCamera } from "three";
 import { overlayInsets } from "@/components/map/overlayInsets";
 import { CAMERA_FOV, freeAreaCentre, type CameraPose, type OrbitAngles } from "@/lib/map3d/cameraFraming";
@@ -9,8 +9,10 @@ import { frameSeconds } from "@/lib/map3d/motion";
 import { readingDistance, stationPose } from "@/lib/map3d/stationPose";
 import type { Scene3d, Vec3 } from "@/lib/map3d/types";
 import { ReducedMotion } from "./ReducedMotion";
+import { applyPose, currentPose } from "./rigPose";
 import { useFramingPose } from "./useFramingPose";
 import { useGlide } from "./useGlide";
+import { useParallax } from "./useParallax";
 
 const MIN_DISTANCE = 4;
 /** How far past the overview the reader may zoom out. */
@@ -39,6 +41,16 @@ export interface CameraRigHandle {
   showOverview: () => void;
 }
 
+/** A tour's hold on the camera: it flies to the focus on every new leg and says when it has landed. */
+export interface Journey {
+  /** A new number means: set off for the focus again, even if it has not changed. */
+  leg: number;
+  /** While the tour plays, the camera is its own and dragging is off; paused, the reader has it back and a flight in progress stops where it is. */
+  paused: boolean;
+  /** Told which leg's flight has landed. */
+  onArrive: (leg: number) => void;
+}
+
 interface CameraRigProps {
   ref: Ref<CameraRigHandle>;
   scene: Scene3d;
@@ -55,6 +67,10 @@ interface CameraRigProps {
   reveal: boolean;
   /** Fingers drag with a little more smoothing than a mouse. */
   touch: boolean;
+  /** The tour in charge of the camera, if one is running. */
+  journey: Journey | null;
+  /** Lean the camera with the device's tilt as well as with the mouse. */
+  tilt: boolean;
 }
 
 interface Flight {
@@ -62,17 +78,37 @@ interface Flight {
   to: CameraPose;
   seconds: number;
   elapsed: number;
+  /** False until its first frame, whose delta measures the idle time before the flight rather than the flight. */
+  underway: boolean;
+  /** The leg of the tour that landing completes, or null for any other flight. */
+  arrival: number | null;
+}
+
+/** What the camera was last put on, and so what a change of screen size should put it back on; null once the reader has moved it. */
+type Anchor = "destination" | "overview" | null;
+
+/** What the camera was last sent to; a change in any of these is a reason to fly. */
+interface Placement {
+  scene: Scene3d;
+  focus: Vec3 | null;
+  focusedTrackId: string | null;
+  leg: number | null;
 }
 
 /**
  * Orbit, zoom and pan with limits, plus the flights: to a station when one is
  * selected, to a track's part of the scene when one is focused, and back out
- * to the overview. Flights follow `poseAlongFlight`, eased and gently arced;
- * touching the controls cancels one.
+ * to the overview. Flights follow `poseAlongFlight`, eased and gently arced,
+ * and last their set time at any frame rate; touching the controls cancels
+ * one. When the screen changes size the camera eases to the same view framed
+ * for the new size, unless the reader has moved it since.
  */
-export function CameraRig({ ref, scene, angles, overview, focus, focusedTrackId, termOpen, reveal, touch }: CameraRigProps) {
+export function CameraRig({ ref, scene, angles, overview, focus, focusedTrackId, termOpen, reveal, touch, journey, tilt }: CameraRigProps) {
   const controls = useRef<CameraControlsImpl>(null);
   const flight = useRef<Flight | null>(null);
+  const anchor = useRef<Anchor>("destination");
+  const arrive = useRef(journey?.onArrive);
+  const touring = journey !== null && !journey.paused;
   const invalidate = useThree((state) => state.invalidate);
   const instant = useContext(ReducedMotion);
   const region = useMemo(() => scene.regions.find((candidate) => candidate.trackId === focusedTrackId)?.points ?? scene.outline, [scene, focusedTrackId]);
@@ -83,18 +119,23 @@ export function CameraRig({ ref, scene, angles, overview, focus, focusedTrackId,
 
   useLensCentredOnFreeArea(termOpen);
   usePanLimits(controls, scene);
-  useCancelOnControl(controls, flight);
+  useTakeOverOnControl(controls, flight, anchor);
+  useParallax(controls, !instant && !touring, tilt);
+  useLayoutEffect(() => {
+    arrive.current = journey?.onArrive;
+  });
 
   const flyTo = useCallback(
-    (to: CameraPose, seconds?: number) => {
+    (to: CameraPose, { seconds, arrival = null }: { seconds?: number; arrival?: number | null } = {}) => {
       const rig = controls.current;
       if (!rig) return;
       if (instant || seconds === 0) {
         flight.current = null;
         applyPose(rig, to);
+        if (arrival !== null) arrive.current?.(arrival);
       } else {
         const from = currentPose(rig);
-        flight.current = { from, to, seconds: seconds ?? flightSeconds(from, to), elapsed: 0 };
+        flight.current = { from, to, seconds: seconds ?? flightSeconds(from, to), elapsed: 0, underway: false, arrival };
       }
       invalidate();
     },
@@ -105,31 +146,53 @@ export function CameraRig({ ref, scene, angles, overview, focus, focusedTrackId,
     const rig = controls.current;
     const flying = flight.current;
     if (!rig || !flying) return;
-    flying.elapsed += frameSeconds(delta);
+    flying.elapsed += frameSeconds(delta, flying.underway);
+    flying.underway = true;
     const progress = Math.min(1, flying.elapsed / flying.seconds);
     applyPose(rig, poseAlongFlight(flying.from, flying.to, progress));
-    if (progress === 1) flight.current = null;
     invalidate();
+    if (progress < 1) return;
+    flight.current = null;
+    if (flying.arrival !== null) arrive.current?.(flying.arrival);
   }, -1);
 
-  const placed = useRef<Scene3d | null>(null);
+  const placed = useRef<Placement | null>(null);
+  const leg = journey?.leg ?? null;
   useEffect(() => {
     const rig = controls.current;
     if (!rig) return;
-    const destination = focus ? stationPose(focus, flight.current?.to ?? currentPose(rig), { ceiling, minPolar: MIN_POLAR, reading }) : regionPose;
-    const switchedFormat = placed.current !== null && placed.current !== scene;
-    if (placed.current === scene) {
-      flyTo(destination);
+    const last = placed.current;
+    const sent = !last || last.scene !== scene || last.focus !== focus || last.focusedTrackId !== focusedTrackId || (leg !== null && leg !== last.leg);
+    placed.current = { scene, focus, focusedTrackId, leg };
+    // In a scene the camera has not been placed in yet, it starts from the scene's framing rather than from wherever it happens to be.
+    const from = last?.scene === scene ? (flight.current?.to ?? currentPose(rig)) : regionPose;
+    const limits = { ceiling, minPolar: MIN_POLAR, reading };
+    const arrival = leg;
+    if (!sent) {
+      // Only the screen changed: frame the same thing for the new size, at the full reading distance.
+      if (anchor.current === "overview") flyTo(overview);
+      if (anchor.current === "destination") flyTo(focus ? stationPose(focus, { ...from, distance: Number.POSITIVE_INFINITY }, limits) : regionPose, { arrival });
+      return;
+    }
+    anchor.current = "destination";
+    const destination = focus ? stationPose(focus, from, limits) : regionPose;
+    const switchedFormat = last !== null && last.scene !== scene;
+    if (last?.scene === scene) {
+      flyTo(destination, { arrival });
     } else if ((reveal || switchedFormat) && !focus && !instant) {
       applyPose(rig, revealPose(overview));
-      flyTo(destination, switchedFormat ? ARRIVAL_SECONDS : REVEAL_SECONDS);
+      flyTo(destination, { seconds: switchedFormat ? ARRIVAL_SECONDS : REVEAL_SECONDS, arrival });
     } else {
-      flyTo(destination, 0);
+      flyTo(destination, { seconds: 0, arrival });
     }
-    placed.current = scene;
-    // Only a new selection, a newly focused track or a new scene should move the camera; a resize should not.
+    // A new selection, focused track, scene or leg of a tour sends the camera somewhere; a new screen size (which is what changes the poses and the reading distance) re-frames where it already is.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus, focusedTrackId, scene]);
+  }, [focus, focusedTrackId, scene, leg, overview, regionPose, reading]);
+
+  const paused = journey?.paused ?? false;
+  useEffect(() => {
+    if (paused && flight.current && flight.current.arrival !== null) flight.current = null;
+  }, [paused]);
 
   useImperativeHandle(
     ref,
@@ -139,9 +202,13 @@ export function CameraRig({ ref, scene, angles, overview, focus, focusedTrackId,
         if (!rig) return;
         const from = flight.current?.to ?? currentPose(rig);
         const distance = Math.min(rig.maxDistance, Math.max(MIN_DISTANCE, from.distance / factor));
-        flyTo({ ...from, distance }, BUTTON_ZOOM_SECONDS);
+        anchor.current = null;
+        flyTo({ ...from, distance }, { seconds: BUTTON_ZOOM_SECONDS, arrival: flight.current?.arrival });
       },
-      showOverview: () => flyTo(overview),
+      showOverview: () => {
+        anchor.current = "overview";
+        flyTo(overview);
+      },
     }),
     [flyTo, overview],
   );
@@ -153,25 +220,11 @@ export function CameraRig({ ref, scene, angles, overview, focus, focusedTrackId,
       maxDistance={overview.distance * ZOOM_OUT_ALLOWANCE}
       minPolarAngle={MIN_POLAR}
       maxPolarAngle={MAX_POLAR}
+      enabled={!touring}
       smoothTime={SETTLE_SECONDS}
       draggingSmoothTime={touch ? TOUCH_DRAG_SMOOTHING_SECONDS : DRAG_SMOOTHING_SECONDS}
     />
   );
-}
-
-const target = new Vector3();
-
-function currentPose(rig: CameraControlsImpl): CameraPose {
-  rig.getTarget(target, false);
-  return { target: { x: target.x, y: target.y, z: target.z }, distance: rig.distance, azimuth: rig.azimuthAngle, polar: rig.polarAngle };
-}
-
-/** Puts the camera on a pose at once and updates it, so this frame already shows it. */
-function applyPose(rig: CameraControlsImpl, pose: CameraPose): void {
-  void rig.rotateTo(pose.azimuth, pose.polar, false);
-  void rig.moveTo(pose.target.x, pose.target.y, pose.target.z, false);
-  void rig.dollyTo(pose.distance, false);
-  rig.update(0);
 }
 
 function revealPose(overview: CameraPose): CameraPose {
@@ -209,13 +262,14 @@ function usePanLimits(controls: { current: CameraControlsImpl | null }, { extent
   }, [controls, centre, radius]);
 }
 
-/** The reader's own drag, pinch or scroll takes over from a flight in progress. */
-function useCancelOnControl(controls: { current: CameraControlsImpl | null }, flight: { current: Flight | null }) {
+/** The reader's own drag, pinch or scroll takes over from a flight in progress, and from then on a change of screen size leaves the camera where they put it. */
+function useTakeOverOnControl(controls: { current: CameraControlsImpl | null }, flight: { current: Flight | null }, anchor: { current: Anchor }) {
   useEffect(() => {
     const rig = controls.current;
     if (!rig) return;
     const cancel = () => {
       flight.current = null;
+      anchor.current = null;
     };
     rig.addEventListener("controlstart", cancel);
     rig.addEventListener("control", cancel);
@@ -223,5 +277,5 @@ function useCancelOnControl(controls: { current: CameraControlsImpl | null }, fl
       rig.removeEventListener("controlstart", cancel);
       rig.removeEventListener("control", cancel);
     };
-  }, [controls, flight]);
+  }, [controls, flight, anchor]);
 }
