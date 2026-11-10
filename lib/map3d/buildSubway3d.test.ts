@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GRID_SIZE } from "../map/buildSubwayMap";
 import type { MapStation, SubwayMap, Track } from "../map/types";
-import { DECK_SPACING, buildSubway3d, focusNode } from "./buildSubway3d";
+import { DECK_SPACING, buildSubway3d } from "./buildSubway3d";
+import { focusNode } from "./stations";
 
 const NO_BOX = { left: 0, top: 0, right: 0, bottom: 0 };
 
@@ -69,4 +70,10 @@ test("a station is shown on the focused line when it serves it, else on its firs
   assert.equal(focusNode(stationBySlug("b"), "blue").trackId, "blue");
   assert.equal(focusNode(stationBySlug("b"), null).trackId, "red");
   assert.equal(focusNode(stationBySlug("a"), "blue").trackId, "red");
+});
+
+test("each line is titled at its first station and offers its deck as the region to frame", () => {
+  assert.deepEqual(subway.titles.map((title) => [title.text, title.position.x, title.side]), [["Red", -2, "w"], ["Blue", 0, "w"]]);
+  assert.deepEqual(subway.regions.map((region) => region.trackId), ["red", "blue"]);
+  assert.equal(subway.outline.length, 8);
 });

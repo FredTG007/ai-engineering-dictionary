@@ -1,6 +1,9 @@
 import { GRID_SIZE } from "../map/buildSubwayMap";
 import type { MapLine, MapStation, Point, SubwayMap, Track } from "../map/types";
-import type { DeckBounds, InterchangeStem, Line3d, SceneExtent, Station3d, StationNode, Subway3d, Vec3 } from "./types";
+import { INTERCHANGE_RADIUS } from "./dimensions";
+import { lineNameSide } from "./lineName";
+import { extentOf } from "./stations";
+import type { DeckBounds, InterchangeStem, Line3d, SceneTitle, Station3d, Subway3d, Vec3 } from "./types";
 
 /** Vertical distance between two neighbouring decks, in world units (one grid unit of the 2D map is one world unit). */
 export const DECK_SPACING = 1.5;
@@ -19,12 +22,9 @@ export function buildSubway3d(tracks: Track[], map: SubwayMap): Subway3d {
     return track ? [createLine(line, track, heightOf(track.id), toGround)] : [];
   });
   const stations = map.stations.map((station) => createStation(station, heightOf, toGround));
-  return { lines, stations, stems: stations.flatMap(stemOf), extent: extentOf(lines) };
-}
-
-/** The node that stands for a station: on the focused line if it serves it, otherwise on its first line. */
-export function focusNode(station: Station3d, focusedTrackId: string | null): StationNode {
-  return station.nodes.find((node) => node.trackId === focusedTrackId) ?? station.nodes[0];
+  const regions = lines.map((line) => ({ trackId: line.trackId, points: deckCorners(line) }));
+  const outline = regions.flatMap((region) => region.points);
+  return { lines, stations, stems: stations.flatMap(stemOf), titles: lines.map(lineTitle), regions, outline, extent: extentOf(outline) };
 }
 
 type GroundProjection = (point: Point, height: number) => Vec3;
@@ -58,7 +58,7 @@ function createStation(station: MapStation, heightOf: (trackId: string) => numbe
   const nodes = station.trackIds
     .map((trackId) => ({ slug: station.slug, trackId, position: toGround(station.position, heightOf(trackId)) }))
     .sort((a, b) => a.position.y - b.position.y);
-  return { slug: station.slug, label: station.label, labelSide: station.labelSide, nodes };
+  return { slug: station.slug, label: station.label, labelSide: station.labelSide, trackIds: station.trackIds, nodes };
 }
 
 function stemOf(station: Station3d): InterchangeStem[] {
@@ -66,13 +66,16 @@ function stemOf(station: Station3d): InterchangeStem[] {
   return [{ slug: station.slug, bottom: station.nodes[0].position, top: station.nodes[station.nodes.length - 1].position }];
 }
 
-/** Sphere around the box that holds every deck. */
-function extentOf(lines: Line3d[]): SceneExtent {
-  const decks = lines.map((line) => line.deck);
-  const min = { x: Math.min(...decks.map((deck) => deck.minX)), y: Math.min(...lines.map((line) => line.height)), z: Math.min(...decks.map((deck) => deck.minZ)) };
-  const max = { x: Math.max(...decks.map((deck) => deck.maxX)), y: Math.max(...lines.map((line) => line.height)), z: Math.max(...decks.map((deck) => deck.maxZ)) };
-  return {
-    centre: { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 },
-    radius: Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2,
-  };
+/** A line is named behind its first station. */
+function lineTitle(line: Line3d): SceneTitle {
+  return { id: `line:${line.trackId}`, text: line.name, colour: line.colour, trackId: line.trackId, position: line.corners[0], side: lineNameSide(line.corners), markerRadius: INTERCHANGE_RADIUS };
+}
+
+function deckCorners({ deck, height }: Line3d): Vec3[] {
+  return [
+    { x: deck.minX, y: height, z: deck.minZ },
+    { x: deck.maxX, y: height, z: deck.minZ },
+    { x: deck.maxX, y: height, z: deck.maxZ },
+    { x: deck.minX, y: height, z: deck.maxZ },
+  ];
 }

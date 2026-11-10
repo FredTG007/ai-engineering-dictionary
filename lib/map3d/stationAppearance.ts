@@ -15,6 +15,8 @@ export interface StationAppearance {
   centre: "rim" | "page";
   /** Dimmed stations fade towards the paper. */
   faded: boolean;
+  /** The station under the pointer is drawn a shade brighter. */
+  lit: boolean;
   scale: number;
 }
 
@@ -27,6 +29,7 @@ export function stationAppearance({ interchange, learned, dimmed, hovered, selec
     rim: interchange ? "ink" : "line",
     centre: learned ? "rim" : "page",
     faded: dimmed,
+    lit: hovered,
     scale: hovered ? HOVER_SCALE : selected ? SELECTED_SCALE : 1,
   };
 }

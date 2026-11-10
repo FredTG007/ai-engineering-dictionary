@@ -7,8 +7,8 @@ import { commitInstances, placeInstance } from "./instancing";
 
 const STEM_SIDES = 6;
 
-/** The thin vertical "elevators" that join an interchange's nodes across decks; one draw call. */
-export function InterchangeStems({ stems, colour }: { stems: InterchangeStem[]; colour: string }) {
+/** Thin vertical posts (the "elevators" between an interchange's decks, the supports under spiral stations); one draw call. */
+export function Stems({ stems, colour, opacity = 1 }: { stems: InterchangeStem[]; colour: string; opacity?: number }) {
   const mesh = useRef<InstancedMesh>(null);
   const invalidate = useThree((state) => state.invalidate);
 
@@ -26,7 +26,7 @@ export function InterchangeStems({ stems, colour }: { stems: InterchangeStem[]; 
   return (
     <instancedMesh ref={mesh} args={[undefined, undefined, stems.length]} frustumCulled={false}>
       <cylinderGeometry args={[1, 1, 1, STEM_SIDES]} />
-      <meshBasicMaterial />
+      <meshBasicMaterial transparent={opacity < 1} opacity={opacity} depthWrite={opacity === 1} />
     </instancedMesh>
   );
 }

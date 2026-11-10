@@ -109,7 +109,7 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
 
   return (
     <div className="app" data-view={view} data-panel-open={Boolean(selectedTerm)}>
-      {view === "3d" ? <Subway3dView {...mapProps} tracks={tracks} paletteId={palette.id} onFallback={reportFallback} /> : <SubwayMapView {...mapProps} />}
+      {view === "3d" ? <Subway3dView {...mapProps} tracks={tracks} curriculum={orderedSlugs} paletteId={palette.id} onFallback={reportFallback} /> : <SubwayMapView {...mapProps} />}
       {header}
       {selectedTerm ? (
         <>

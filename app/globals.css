@@ -633,6 +633,39 @@ kbd {
 
 .map3d__canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .map3d__canvas:active { cursor: grabbing; }
+/* One fade-in per format: a new animation name restarts the fade when the format changes. */
+.map3d__canvas[data-format="subway"] { animation: arrive-subway 0.5s ease-out; }
+.map3d__canvas[data-format="constellation"] { animation: arrive-constellation 0.5s ease-out; }
+.map3d__canvas[data-format="spiral"] { animation: arrive-spiral 0.5s ease-out; }
+@keyframes arrive-subway { from { opacity: 0; } }
+@keyframes arrive-constellation { from { opacity: 0; } }
+@keyframes arrive-spiral { from { opacity: 0; } }
+.format-switch {
+  position: absolute;
+  left: var(--edge-gap);
+  bottom: var(--edge-gap);
+  display: flex;
+  background: var(--page-raised);
+  border: 1.5px solid var(--ink);
+  border-radius: 16px 13px 17px 12px;
+  overflow: hidden;
+  z-index: 10;
+}
+.format-switch__option {
+  padding: 4px 12px 5px;
+  background: transparent;
+  border: none;
+  border-right: 1.2px solid var(--ink-soft);
+  cursor: pointer;
+  font-family: var(--serif-display);
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+.format-switch__option:last-child { border-right: none; }
+.format-switch__option:hover,
+.format-switch__option[aria-pressed="true"] { background: var(--highlight); }
+.format-switch__option[aria-pressed="true"] { font-weight: 600; }
+.app[data-panel-open="true"] .format-switch { bottom: calc(var(--edge-gap) + 72px); }
 .scene-loading {
   display: flex;
   align-items: center;
@@ -817,6 +850,10 @@ kbd {
   .map3d .zoom-controls { display: flex; flex-direction: row; bottom: calc(46vh + var(--edge-gap)); right: var(--edge-gap); }
   .app[data-panel-open="true"] .map3d .zoom-controls { bottom: calc(55vh + var(--edge-gap)); right: var(--edge-gap); }
   .map-note { bottom: calc(46vh + var(--edge-gap) + 44px); }
+  .format-switch,
+  .app[data-panel-open="true"] .format-switch { bottom: calc(46vh + var(--edge-gap) + 4px); }
+  .app[data-panel-open="true"] .format-switch { bottom: calc(55vh + var(--edge-gap) + 4px); }
+  .format-switch__option { padding: 3px 8px 4px; font-size: 0.82rem; }
   .lines-card { width: auto; right: var(--edge-gap); top: 104px; bottom: auto; max-height: 50vh; z-index: 25; }
   .study { padding-top: 112px; }
   .study__sheet { padding: 14px 14px 18px 46px; background-position: -6px 0, 0 0, 0 0; }

@@ -1,12 +1,11 @@
 import type { LabelSide } from "@/lib/map/types";
-import { focusNode } from "@/lib/map3d/buildSubway3d";
-import { INTERCHANGE_RADIUS, STATION_RADIUS } from "@/lib/map3d/dimensions";
+import { INTERCHANGE_RADIUS, SELECTION_RING_RADIUS, STATION_RADIUS } from "@/lib/map3d/dimensions";
 import { labelPriority } from "@/lib/map3d/labelLayout";
-import { lineNameSide } from "@/lib/map3d/lineName";
-import type { Line3d, Station3d, Subway3d, Vec3 } from "@/lib/map3d/types";
+import { focusNode, isInterchange, nodeOnTrack } from "@/lib/map3d/stations";
+import type { Scene3d, SceneTitle, Station3d, Vec3 } from "@/lib/map3d/types";
 import type { SceneColours } from "../sceneColours";
 
-/** A piece of text pinned to a point of the scene: a station's label or a line's name. */
+/** A piece of text pinned to a point of the scene: a station's label or a title. */
 export interface SceneLabel {
   id: string;
   text: string;
@@ -24,52 +23,52 @@ export interface SceneLabel {
 
 export interface LabelContext {
   colours: SceneColours;
+  /** The first term of the curriculum, whose label is kept when space is short. */
+  startSlug: string;
   selectedSlug: string | null;
   hoveredSlug: string | null;
   focusedTrackId: string | null;
   learned: ReadonlySet<string>;
 }
 
-const LINE_NAME_SIZE = 1.15;
+const TITLE_SIZE = 1.18;
+const NOT_A_STATION = { selected: false, hovered: false, start: false, interchange: false };
 
-export function sceneLabels(subway: Subway3d, context: LabelContext): SceneLabel[] {
-  return [
-    ...subway.stations.map((station) => stationLabel(station, context)),
-    ...subway.lines.map((line) => lineNameLabel(line, context.focusedTrackId)),
-  ];
+export function sceneLabels(scene: Scene3d, context: LabelContext): SceneLabel[] {
+  return [...scene.stations.map((station) => stationLabel(station, context)), ...scene.titles.map((title) => titleLabel(title, context))];
 }
 
-function stationLabel(station: Station3d, { colours, selectedSlug, hoveredSlug, focusedTrackId, learned }: LabelContext): SceneLabel {
+function stationLabel(station: Station3d, { colours, startSlug, selectedSlug, hoveredSlug, focusedTrackId, learned }: LabelContext): SceneLabel {
   const node = focusNode(station, focusedTrackId);
-  const interchange = station.nodes.length > 1;
+  const interchange = isInterchange(station);
   const selected = station.slug === selectedSlug;
-  const onFocusedLine = node.trackId === focusedTrackId;
+  const onFocusedLine = focusedTrackId !== null && nodeOnTrack(station, node, focusedTrackId);
   return {
     id: station.slug,
     text: station.label,
     side: station.labelSide,
     position: node.position,
-    markerRadius: interchange ? INTERCHANGE_RADIUS : STATION_RADIUS,
+    markerRadius: selected ? SELECTION_RING_RADIUS : interchange ? INTERCHANGE_RADIUS : STATION_RADIUS,
     colour: learned.has(station.slug) && !selected ? colours.inkSoft : colours.ink,
     emphasised: interchange || selected,
     faded: focusedTrackId !== null && !onFocusedLine,
     size: 1,
-    priority: labelPriority({ selected, hovered: station.slug === hoveredSlug, lineName: false, onFocusedLine, interchange }),
+    priority: labelPriority({ selected, hovered: station.slug === hoveredSlug, lineName: false, onFocusedLine, start: station.slug === startSlug, interchange }),
   };
 }
 
-function lineNameLabel(line: Line3d, focusedTrackId: string | null): SceneLabel {
-  const onFocusedLine = line.trackId === focusedTrackId;
+function titleLabel(title: SceneTitle, { colours, focusedTrackId }: LabelContext): SceneLabel {
+  const onFocusedLine = title.trackId !== null && title.trackId === focusedTrackId;
   return {
-    id: `line:${line.trackId}`,
-    text: line.name,
-    side: lineNameSide(line.corners),
-    position: line.corners[0],
-    markerRadius: INTERCHANGE_RADIUS,
-    colour: line.colour,
+    id: title.id,
+    text: title.text,
+    side: title.side,
+    position: title.position,
+    markerRadius: title.markerRadius,
+    colour: title.colour ?? colours.ink,
     emphasised: true,
-    faded: focusedTrackId !== null && !onFocusedLine,
-    size: LINE_NAME_SIZE,
-    priority: labelPriority({ selected: false, hovered: false, lineName: true, onFocusedLine, interchange: false }),
+    faded: focusedTrackId !== null && title.trackId !== null && !onFocusedLine,
+    size: TITLE_SIZE,
+    priority: labelPriority({ ...NOT_A_STATION, lineName: true, onFocusedLine }),
   };
 }

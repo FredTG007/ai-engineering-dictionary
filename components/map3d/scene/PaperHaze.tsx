@@ -1,18 +1,17 @@
+import type { CameraPose } from "@/lib/map3d/cameraFraming";
 import type { SceneExtent } from "@/lib/map3d/types";
-import { useOverviewDistance } from "./useOverviewDistance";
 
-/** Haze starts just behind the overview's far edge, so the overview is never hazed and a close-up fades only what is far away. */
-const HAZE_STARTS = 0.4;
-const HAZE_ENDS = 3.5;
+/** Haze starts behind the overview's far edge, so the overview is clear and only what is further off fades: the scene during its reveal, the far side in a low close-up. */
+const HAZE_STARTS = 1;
+const HAZE_ENDS = 4;
 
 interface PaperHazeProps {
   colour: string;
   extent: SceneExtent;
-  termOpen: boolean;
+  overview: CameraPose;
 }
 
 /** Fades the far reaches of the scene into the page colour. */
-export function PaperHaze({ colour, extent, termOpen }: PaperHazeProps) {
-  const overviewDistance = useOverviewDistance(extent, termOpen);
-  return <fog attach="fog" args={[colour, overviewDistance + extent.radius * HAZE_STARTS, overviewDistance + extent.radius * HAZE_ENDS]} />;
+export function PaperHaze({ colour, extent, overview }: PaperHazeProps) {
+  return <fog attach="fog" args={[colour, overview.distance + extent.radius * HAZE_STARTS, overview.distance + extent.radius * HAZE_ENDS]} />;
 }

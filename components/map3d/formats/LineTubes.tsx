@@ -3,10 +3,7 @@ import { CORNER_RADIUS, TUBE_RADIUS } from "@/lib/map3d/dimensions";
 import type { RenderQuality } from "@/lib/map3d/renderQuality";
 import { roundCorners } from "@/lib/map3d/roundCorners";
 import type { Line3d } from "@/lib/map3d/types";
-import { PolylineCurve } from "./PolylineCurve";
-
-/** Same fade as a dimmed line on the 2D map. */
-const DIMMED_OPACITY = 0.14;
+import { Tube } from "../scene/Tube";
 
 interface LineTubesProps {
   lines: Line3d[];
@@ -22,14 +19,6 @@ export function LineTubes({ lines, quality, focusedTrackId }: LineTubesProps) {
 
 /** One track as a matte tube that follows the 2D map's route with rounded corners. */
 function LineTube({ line, quality, dimmed }: { line: Line3d; quality: RenderQuality; dimmed: boolean }) {
-  const curve = useMemo(
-    () => new PolylineCurve(roundCorners(line.corners, CORNER_RADIUS, quality.cornerSegments)),
-    [line.corners, quality.cornerSegments],
-  );
-  return (
-    <mesh>
-      <tubeGeometry args={[curve, curve.pieces, TUBE_RADIUS * quality.lineWeight, quality.tubeSides, false]} />
-      <meshLambertMaterial color={line.colour} transparent={dimmed} opacity={dimmed ? DIMMED_OPACITY : 1} />
-    </mesh>
-  );
+  const route = useMemo(() => roundCorners(line.corners, CORNER_RADIUS, quality.cornerSegments), [line.corners, quality.cornerSegments]);
+  return <Tube points={route} colour={line.colour} radius={TUBE_RADIUS * quality.lineWeight} sides={quality.tubeSides} dimmed={dimmed} />;
 }

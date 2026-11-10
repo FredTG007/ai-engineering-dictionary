@@ -39,11 +39,13 @@ export interface Station3d {
   slug: string;
   label: string;
   labelSide: LabelSide;
-  /** One node per line the station is on, lowest deck first. */
+  /** Every track the term belongs to. */
+  trackIds: string[];
+  /** Where the station is drawn: once per track in the subway and the constellation, once in all in the spiral. */
   nodes: StationNode[];
 }
 
-/** The vertical "elevator" joining an interchange's nodes. */
+/** A thin vertical post: the "elevator" joining an interchange's nodes, or the support under a spiral station. */
 export interface InterchangeStem {
   slug: string;
   bottom: Vec3;
@@ -56,10 +58,80 @@ export interface SceneExtent {
   radius: number;
 }
 
-/** Everything needed to draw the layered subway, in world units. */
-export interface Subway3d {
-  lines: Line3d[];
+/** A name written into the scene: a track's, or a signpost such as the start of the curriculum. */
+export interface SceneTitle {
+  id: string;
+  text: string;
+  /** Null for ink. */
+  colour: string | null;
+  /** The track the title names, if any; it fades with that track. */
+  trackId: string | null;
+  position: Vec3;
+  side: LabelSide;
+  /** World radius of whatever is drawn at the title's position, which it must keep clear of; 0 for nothing. */
+  markerRadius: number;
+}
+
+/** The part of the scene one track occupies; the camera frames it when the track is focused. */
+export interface TrackRegion {
+  trackId: string;
+  points: Vec3[];
+}
+
+/** What every 3D format provides, so stations, labels, picking and the camera can be shared. */
+export interface Scene3d {
   stations: Station3d[];
-  stems: InterchangeStem[];
+  titles: SceneTitle[];
+  regions: TrackRegion[];
+  /** Points the overview has to keep on screen. */
+  outline: Vec3[];
   extent: SceneExtent;
+}
+
+/** The layered subway: one deck per track, in world units. */
+export interface Subway3d extends Scene3d {
+  lines: Line3d[];
+  stems: InterchangeStem[];
+}
+
+/** One track as a small spiral galaxy of stations. */
+export interface Cluster3d {
+  trackId: string;
+  colour: string;
+  centre: Vec3;
+  radius: number;
+  /** The track's stations in order, from the core outwards. */
+  path: Vec3[];
+  /** Specks scattered around the cluster, for atmosphere only. */
+  dust: Vec3[];
+}
+
+/** An arch joining an interchange's nodes in two clusters. */
+export interface Bridge3d {
+  slug: string;
+  /** Points along the arch, from one cluster to the other. */
+  arch: Vec3[];
+}
+
+/** The constellation: each track a cluster, interchanges bridging them. */
+export interface Constellation3d extends Scene3d {
+  clusters: Cluster3d[];
+  bridges: Bridge3d[];
+}
+
+/** A stretch of the spiral path drawn in one colour. */
+export interface PathRun {
+  /** Null where neighbouring terms share no track; drawn in pencil. */
+  colour: string | null;
+  trackId: string | null;
+  points: Vec3[];
+}
+
+/** The spiral: the whole curriculum as one path climbing from the first term to the last. */
+export interface Spiral3d extends Scene3d {
+  runs: PathRun[];
+  /** A post under every station, down to the ground. */
+  stems: InterchangeStem[];
+  /** The path's shadow on the ground. */
+  footprint: Vec3[];
 }
