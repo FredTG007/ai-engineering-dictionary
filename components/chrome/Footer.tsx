@@ -11,10 +11,12 @@ const OTHER_MAP: Record<MapView, { view: MapView; name: string }> = {
 interface FooterProps {
   /** The subway view on screen; the footer links to the other one. */
   mapView: MapView;
+  /** False when 3D can't be drawn and the 2D map is all there is. */
+  canSwitchMap: boolean;
   onChangeView: (view: MapView) => void;
 }
 
-export function Footer({ mapView, onChangeView }: FooterProps) {
+export function Footer({ mapView, canSwitchMap, onChangeView }: FooterProps) {
   const other = OTHER_MAP[mapView];
   const param = viewParam(other.view);
   const switchInPlace = (event: MouseEvent) => {
@@ -28,11 +30,15 @@ export function Footer({ mapView, onChangeView }: FooterProps) {
         Written by Fred Osei-Adu ·{" "}
         <a href={X_PROFILE_URL} target="_blank" rel="noreferrer">
           Follow on X
-        </a>{" "}
-        ·{" "}
-        <a href={param ? `?${VIEW_PARAM}=${param}` : "./"} onClick={switchInPlace}>
-          {other.name}
         </a>
+        {canSwitchMap && (
+          <>
+            {" · "}
+            <a href={param ? `?${VIEW_PARAM}=${param}` : "./"} onClick={switchInPlace}>
+              {other.name}
+            </a>
+          </>
+        )}
       </p>
       <NewsletterForm />
     </footer>

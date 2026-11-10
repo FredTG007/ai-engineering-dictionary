@@ -41,6 +41,9 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
   const { muted, toggleMuted, play } = useUiSound();
   const { learned, toggleLearned } = useLearnedTerms(isKnownSlug);
   const [focusedTrackId, setFocusedTrackId] = useState<string | null>(null);
+  const [threeDimensionsFailed, setThreeDimensionsFailed] = useState(false);
+  const reportFallback = useCallback(() => setThreeDimensionsFailed(true), []);
+  const canSwitchMap = !threeDimensionsFailed;
   const progress = useMemo(() => progressByTrack(tracks, learned), [tracks, learned]);
   const progressById = useMemo(() => new Map(progress.map((entry) => [entry.trackId, entry])), [progress]);
 
@@ -78,7 +81,7 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
   const header = (
     <Header>
       <SearchBox search={search} onSelect={openOnMap} />
-      <ViewToggle view={view} mapView={mapView} onChange={setView} />
+      <ViewToggle view={view} mapView={mapView} canSwitchMap={canSwitchMap} onChange={setView} />
       <PaletteSwitcher activeId={palette.id} onChange={setPaletteId} />
       <SoundToggle muted={muted} onToggle={toggleMuted} />
     </Header>
@@ -106,7 +109,7 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
 
   return (
     <div className="app" data-view={view} data-panel-open={Boolean(selectedTerm)}>
-      {view === "3d" ? <Subway3dView {...mapProps} tracks={tracks} paletteId={palette.id} /> : <SubwayMapView {...mapProps} />}
+      {view === "3d" ? <Subway3dView {...mapProps} tracks={tracks} paletteId={palette.id} onFallback={reportFallback} /> : <SubwayMapView {...mapProps} />}
       {header}
       {selectedTerm ? (
         <>
@@ -137,7 +140,7 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
           firstTitle={titleOf(orderedSlugs[0])}
           onStart={selectWithSound}
           lines={linesList}
-          footer={<Footer mapView={mapView} onChangeView={setView} />}
+          footer={<Footer mapView={mapView} canSwitchMap={canSwitchMap} onChangeView={setView} />}
         />
       )}
     </div>

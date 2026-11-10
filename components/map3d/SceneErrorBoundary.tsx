@@ -5,6 +5,7 @@ import { Component, type ReactNode } from "react";
 interface SceneErrorBoundaryProps {
   /** Shown instead of the 3D scene once it has thrown. */
   fallback: ReactNode;
+  onError: () => void;
   children: ReactNode;
 }
 
@@ -14,6 +15,10 @@ export class SceneErrorBoundary extends Component<SceneErrorBoundaryProps, { fai
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError();
   }
 
   render() {

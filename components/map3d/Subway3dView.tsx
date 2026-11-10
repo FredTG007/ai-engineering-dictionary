@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { SubwayMapView, type SubwayMapViewProps } from "@/components/map/SubwayMapView";
 import { useWebglSupport } from "@/hooks/useWebglSupport";
 import type { Track } from "@/lib/map/types";
@@ -16,22 +16,29 @@ const Subway3dCanvas = dynamic(() => import("./Subway3dCanvas").then((module) =>
 interface Subway3dViewProps extends SubwayMapViewProps {
   tracks: Track[];
   paletteId: string;
+  /** Told once the 2D map has taken the scene's place, so the header stops offering it. */
+  onFallback: () => void;
 }
 
 /**
  * The 3D subway when the device can draw it, otherwise the 2D map with a
  * short notice. The scene itself is loaded on demand.
  */
-export function Subway3dView({ tracks, paletteId, ...mapProps }: Subway3dViewProps) {
+export function Subway3dView({ tracks, paletteId, onFallback, ...mapProps }: Subway3dViewProps) {
   const webgl = useWebglSupport();
-  const [contextLost, setContextLost] = useState(false);
-  const giveUp = useCallback(() => setContextLost(true), []);
+  const [sceneGone, setSceneGone] = useState(false);
+  const giveUp = useCallback(() => setSceneGone(true), []);
+  const usingFallback = webgl === "unsupported" || sceneGone;
   const fallback = <FlatMapFallback {...mapProps} />;
 
+  useEffect(() => {
+    if (usingFallback) onFallback();
+  }, [usingFallback, onFallback]);
+
   if (webgl === "checking") return <SceneLoading />;
-  if (webgl === "unsupported" || contextLost) return fallback;
+  if (usingFallback) return fallback;
   return (
-    <SceneErrorBoundary fallback={fallback}>
+    <SceneErrorBoundary fallback={fallback} onError={giveUp}>
       <Subway3dCanvas
         map={mapProps.map}
         tracks={tracks}
