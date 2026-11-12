@@ -1,4 +1,4 @@
-// Shared by the constellation-v3 layout check and screenshot scripts: a static
+// Shared by the constellation layout check and screenshot scripts: a static
 // server for the fresh `out/` build, software-WebGL Chromium, and the screens
 // the layout is promised to work on.
 //
@@ -66,16 +66,35 @@ export function launchBrowser() {
 }
 
 /**
- * Opens the app on one screen with `storage` already in localStorage, and
- * waits for the 3D canvas. `problems` collects page errors and console
- * errors or warnings; `requests` every URL path the page asked for.
+ * Makes the page report safe-area insets, as an iPhone's notch, Dynamic
+ * Island and home indicator do, through `env(safe-area-inset-*)`. Uses
+ * Chromium's own override where it has one; otherwise sets the custom
+ * properties the stylesheet reads env() into.
  */
-export async function openApp(browser, base, screenName, { query = "", storage = {}, deviceScaleFactor = 1 } = {}) {
+async function simulateSafeArea(context, page, insets) {
+  const session = await context.newCDPSession(page);
+  const supported = await session.send("Emulation.setSafeAreaInsetsOverride", { insets }).then(() => true, () => false);
+  if (supported) return;
+  await context.addInitScript(({ top, right, bottom, left }) => {
+    const style = document.createElement("style");
+    style.textContent = `:root { --safe-top: ${top}px !important; --safe-right: ${right}px !important; --safe-bottom: ${bottom}px !important; --safe-left: ${left}px !important; }`;
+    document.addEventListener("DOMContentLoaded", () => document.head.append(style));
+  }, insets);
+}
+
+/**
+ * Opens the app on one screen with `storage` already in localStorage, and
+ * waits for the 3D canvas. `safeArea` simulates an iPhone's insets.
+ * `problems` collects page errors and console errors or warnings;
+ * `requests` every URL path the page asked for.
+ */
+export async function openApp(browser, base, screenName, { query = "", storage = {}, deviceScaleFactor = 1, safeArea = null } = {}) {
   const context = await browser.newContext({ deviceScaleFactor, ...SCREENS[screenName].context });
   await context.addInitScript((entries) => {
     for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
   }, storage);
   const page = await context.newPage();
+  if (safeArea) await simulateSafeArea(context, page, safeArea);
   const problems = [];
   const requests = [];
   page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));

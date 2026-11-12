@@ -40,7 +40,7 @@ export function SubwayMapView({ map, startSlug, colourOf, selectedSlug, learned,
 
   const termOpen = selectedSlug !== null;
   const fitView = useCallback(
-    (view: Size) => fitContent({ width: map.width, height: map.height }, view, overlayInsets(view, { termOpen, sheet, hint: false }), FIT_MIN_SCALE),
+    (view: Size) => fitContent({ width: map.width, height: map.height }, view, overlayInsets(view, { termOpen, sheet, hintRise: null }), FIT_MIN_SCALE),
     [map.width, map.height, termOpen, sheet],
   );
 
@@ -102,7 +102,7 @@ function useViewportFollowsSelection(
   useEffect(() => {
     if (!size) return;
     const target = station
-      ? centreOn(station.position, Math.max(scale.current, FOCUS_SCALE), size, overlayInsets(size, { termOpen: true, sheet, hint: false }))
+      ? centreOn(station.position, Math.max(scale.current, FOCUS_SCALE), size, overlayInsets(size, { termOpen: true, sheet, hintRise: null }))
       : null;
     if (!placed.current) {
       placed.current = true;

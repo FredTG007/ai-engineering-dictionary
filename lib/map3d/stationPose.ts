@@ -14,7 +14,7 @@ export function readingDistance(view: Size, insets: Insets, fovDegrees: number):
   return Math.max(MIN_READING_DISTANCE, READING_SPAN / unitsAcrossAtDistanceOne);
 }
 /** The camera stays this far above the highest thing in the scene, so it never ends up inside it. */
-const CLEARANCE = 1.2;
+export const CLEARANCE = 1.2;
 
 interface StationPoseLimits {
   /** Height of the highest thing in the scene. */

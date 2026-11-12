@@ -10,10 +10,10 @@ const NARROW_VIEW_WIDTH = 600;
 const NARROW_LABEL_ROOM = { x: 40, y: 22 };
 
 /** The pose from which all of `points` fit the area the overlays leave free, seen from the given angles. The sheet's state is left out: the distance is always worked out over a peek. */
-export function useFramingPose(points: Vec3[], angles: OrbitAngles, { termOpen, hint }: Chrome): CameraPose {
+export function useFramingPose(points: Vec3[], angles: OrbitAngles, { termOpen, hintRise }: Chrome): CameraPose {
   const size = useThree((state) => state.size);
   return useMemo(() => {
     const room = size.width < NARROW_VIEW_WIDTH ? NARROW_LABEL_ROOM : LABEL_ROOM;
-    return frameToFit(points, angles, size, framingInsets(size, { termOpen, hint, sheet: "peek" }), CAMERA_FOV, room);
-  }, [points, angles, size, termOpen, hint]);
+    return frameToFit(points, angles, size, framingInsets(size, { termOpen, hintRise, sheet: "peek" }), CAMERA_FOV, room);
+  }, [points, angles, size, termOpen, hintRise]);
 }

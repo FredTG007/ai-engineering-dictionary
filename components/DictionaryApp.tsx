@@ -8,6 +8,7 @@ import { useTermSelection } from "@/hooks/useTermSelection";
 import { useUiSound } from "@/hooks/useUiSound";
 import { useVisitedTerms } from "@/hooks/useVisitedTerms";
 import { useView } from "@/hooks/useView";
+import { useVisibleViewport } from "@/hooks/useVisibleViewport";
 import { audioUrl } from "@/lib/audio/audioManifest";
 import { layoutMode, type SheetState } from "@/lib/layout/chromeLayout";
 import { progressByTrack } from "@/lib/progress/trackProgress";
@@ -89,6 +90,7 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
   }, [selectedSlug, markVisited]);
 
   useEscapeKey(closeTerm, selectedSlug !== null);
+  useVisibleViewport();
 
   const selectedTerm = selectedSlug ? termsBySlug.get(selectedSlug) : undefined;
   const linesList = (

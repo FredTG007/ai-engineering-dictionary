@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SHEET_PEEK_HEIGHT, framingInsets, labelArea, layoutMode, overlayInsets, sheetHeight, type Chrome } from "./chromeLayout";
+import { SHEET_PEEK_HEIGHT, UNMEASURED_HINT_RISE, framingInsets, hintRise, labelArea, layoutMode, overlayInsets, sheetHeight, type Chrome } from "./chromeLayout";
 
 const DESKTOP = { width: 1280, height: 800 };
 const IPHONE_15 = { width: 393, height: 852 };
@@ -10,10 +10,14 @@ const IPHONE_15_LANDSCAPE = { width: 852, height: 393 };
 const PIXEL_7_LANDSCAPE = { width: 915, height: 412 };
 const PHONES = [IPHONE_15, IPHONE_SE, PIXEL_7];
 
-const PEEK: Chrome = { termOpen: true, sheet: "peek", hint: false };
-const EXPANDED: Chrome = { termOpen: true, sheet: "expanded", hint: false };
-const WELCOME: Chrome = { termOpen: false, sheet: "peek", hint: false };
-const HINTED = (chrome: Chrome): Chrome => ({ ...chrome, hint: true });
+const PEEK: Chrome = { termOpen: true, sheet: "peek", hintRise: null };
+const EXPANDED: Chrome = { termOpen: true, sheet: "expanded", hintRise: null };
+const WELCOME: Chrome = { termOpen: false, sheet: "peek", hintRise: null };
+/** As measured at 1280×800: the hint shares the bottom row with the corner's buttons. */
+const HINT_BESIDE_CORNER = 46;
+/** As measured at 1024×768 with a term open: the hint wraps onto a row of its own above the tour picker, "More layouts" and the "Lines" tab. */
+const HINT_ABOVE_CORNER = 180;
+const HINTED = (chrome: Chrome, rise = UNMEASURED_HINT_RISE): Chrome => ({ ...chrome, hintRise: rise });
 
 function freeHeight(view: { width: number; height: number }, chrome: Chrome): number {
   const insets = overlayInsets(view, chrome);
@@ -52,6 +56,7 @@ test("on a phone the map is framed between the band under the header and the but
   assert.equal(insets.right, 0);
   assert.equal(insets.top, 158);
   assert.equal(insets.bottom, SHEET_PEEK_HEIGHT + 58);
+  assert.equal(SHEET_PEEK_HEIGHT, 192, "keep in step with --sheet-height in app/globals.css and SHEET.peekHeight in scripts/check-chrome-layout.mjs");
   assert.ok(freeHeight(IPHONE_SE, PEEK) > 250);
 });
 
@@ -86,21 +91,44 @@ test("a phone on its side keeps the panel, the zoom column and a row of buttons 
 
 test("labels may run up beside the header on a wide screen but keep below the chrome on a compact one", () => {
   assert.deepEqual(labelArea(DESKTOP, PEEK), { left: 0, top: 0, right: 830, bottom: 728 });
-  assert.deepEqual(labelArea(IPHONE_SE, PEEK), { left: 0, top: 158, right: 375, bottom: 667 - 176 - 58 });
+  assert.deepEqual(labelArea(IPHONE_SE, PEEK), { left: 0, top: 158, right: 375, bottom: 667 - 192 - 58 });
 });
 
 test("the move hint's row is kept clear on every layout, so a first visit frames the map above it", () => {
-  assert.equal(overlayInsets(DESKTOP, HINTED(WELCOME)).bottom, 72, "a wide screen's hint shares the Lines tab's row");
-  assert.equal(overlayInsets(DESKTOP, HINTED(PEEK)).bottom, overlayInsets(DESKTOP, PEEK).bottom);
+  assert.equal(overlayInsets(DESKTOP, HINTED(WELCOME, HINT_BESIDE_CORNER)).bottom, 72, "a wide screen's hint beside the corner shares the Lines tab's row");
+  assert.equal(overlayInsets(DESKTOP, HINTED(PEEK, HINT_BESIDE_CORNER)).bottom, overlayInsets(DESKTOP, PEEK).bottom);
   for (const view of [IPHONE_SE, IPHONE_15_LANDSCAPE]) {
-    assert.equal(overlayInsets(view, HINTED(PEEK)).bottom, overlayInsets(view, PEEK).bottom + 68, `${view.width}×${view.height}`);
+    const dockFoot = view === IPHONE_SE ? view.height - SHEET_PEEK_HEIGHT - 8 : view.height - 10;
+    const hintTop = dockFoot - UNMEASURED_HINT_RISE;
+    assert.ok(view.height - overlayInsets(view, HINTED(PEEK)).bottom < hintTop, `${view.width}×${view.height}: the framed map stops above the hint`);
+    assert.ok(overlayInsets(view, HINTED(PEEK)).bottom >= overlayInsets(view, PEEK).bottom + 60, `${view.width}×${view.height}: a row of its own`);
   }
+});
+
+test("on a 1024-wide desktop the hint wraps above the corner, and the framing keeps clear of all of it", () => {
+  const view = { width: 1024, height: 768 };
+  const insets = overlayInsets(view, HINTED(PEEK, HINT_ABOVE_CORNER));
+  assert.ok(insets.bottom >= 18 + HINT_ABOVE_CORNER, `the foot kept clear (${insets.bottom}px) reaches the hint's top`);
+  assert.ok(view.height - insets.top - insets.bottom > 300, "and still leaves a usable map");
+  assert.deepEqual(labelArea(view, HINTED(PEEK, HINT_ABOVE_CORNER)).bottom, view.height - insets.bottom, "labels keep above the hint too");
+});
+
+test("a hint whose words wrap onto more lines keeps more of the foot clear", () => {
+  for (const view of [DESKTOP, IPHONE_15, IPHONE_15_LANDSCAPE]) {
+    assert.ok(overlayInsets(view, HINTED(PEEK, 200)).bottom > overlayInsets(view, HINTED(PEEK, 120)).bottom, `${view.width}×${view.height}`);
+  }
+});
+
+test("the hint's rise is how far its top stands above the foot of the dock", () => {
+  const dock = { left: 18, top: 570, right: 526, bottom: 750 };
+  assert.equal(hintRise({ left: 18, top: 570, right: 526, bottom: 624 }, dock), 180);
+  assert.equal(hintRise({ left: 320, top: 704, right: 526, bottom: 750 }, dock), HINT_BESIDE_CORNER);
 });
 
 test("an expanded sheet hides the hint, so it reserves no row for it", () => {
   assert.deepEqual(overlayInsets(IPHONE_15, HINTED(EXPANDED)), overlayInsets(IPHONE_15, EXPANDED));
 });
 
-test("with the hint showing a peek still leaves a phone a usable map", () => {
-  for (const phone of PHONES) assert.ok(freeHeight(phone, HINTED(PEEK)) > 200, `${phone.width}×${phone.height}`);
+test("with the hint showing a peek still leaves a phone a usable map, even the small one with a two-line title's taller peek", () => {
+  for (const phone of PHONES) assert.ok(freeHeight(phone, HINTED(PEEK)) > 180, `${phone.width}×${phone.height}`);
 });

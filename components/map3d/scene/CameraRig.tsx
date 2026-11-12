@@ -4,6 +4,7 @@ import { useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffec
 import { Box3, Vector3, type PerspectiveCamera } from "three";
 import { framingInsets, overlayInsets, type Chrome } from "@/lib/layout/chromeLayout";
 import { CAMERA_FOV, freeAreaCentre, type CameraPose, type OrbitAngles } from "@/lib/map3d/cameraFraming";
+import { fillFreeArea } from "@/lib/map3d/fillFreeArea";
 import { flightSeconds, poseAlongFlight } from "@/lib/map3d/flight";
 import { frameSeconds } from "@/lib/map3d/motion";
 import { readingDistance, stationPose } from "@/lib/map3d/stationPose";
@@ -116,7 +117,12 @@ export function CameraRig({ ref, scene, angles, overview, focus, focusedTrackId,
   const regionPose = useFramingPose(region, angles, chrome);
   const ceiling = useMemo(() => Math.max(...scene.outline.map((point) => point.y)), [scene]);
   const size = useThree((state) => state.size);
-  const reading = readingDistance(size, framingInsets(size, { ...chrome, termOpen: true }), CAMERA_FOV);
+  const readingInsets = framingInsets(size, { ...chrome, termOpen: true });
+  const reading = readingDistance(size, readingInsets, CAMERA_FOV);
+  const scenePoints = useMemo(() => scene.stations.flatMap((station) => station.nodes.map((node) => node.position)), [scene]);
+  /** Reads the station from the pose `from` leads to, slid so the scene around it fills the free area. */
+  const readingPose = (station: Vec3, from: OrbitAngles & { distance: number }) =>
+    fillFreeArea(stationPose(station, from, { ceiling, minPolar: MIN_POLAR, reading }), scenePoints, size, readingInsets, CAMERA_FOV, ceiling);
 
   useLensCentredOnFreeArea(chrome);
   usePanLimits(controls, scene);
@@ -167,16 +173,15 @@ export function CameraRig({ ref, scene, angles, overview, focus, focusedTrackId,
     placed.current = { scene, focus, focusedTrackId, leg };
     // In a scene the camera has not been placed in yet, it starts from the scene's framing rather than from wherever it happens to be.
     const from = last?.scene === scene ? (flight.current?.to ?? currentPose(rig)) : regionPose;
-    const limits = { ceiling, minPolar: MIN_POLAR, reading };
     const arrival = leg;
     if (!sent) {
       // Only the screen changed: frame the same thing for the new size, at the full reading distance.
       if (anchor.current === "overview") flyTo(overview);
-      if (anchor.current === "destination") flyTo(focus ? stationPose(focus, { ...from, distance: Number.POSITIVE_INFINITY }, limits) : regionPose, { arrival });
+      if (anchor.current === "destination") flyTo(focus ? readingPose(focus, { ...from, distance: Number.POSITIVE_INFINITY }) : regionPose, { arrival });
       return;
     }
     anchor.current = "destination";
-    const destination = focus ? stationPose(focus, from, limits) : regionPose;
+    const destination = focus ? readingPose(focus, from) : regionPose;
     const switchedFormat = last !== null && last.scene !== scene;
     if (last?.scene === scene) {
       flyTo(destination, { arrival });

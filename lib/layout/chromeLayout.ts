@@ -20,19 +20,29 @@ export interface Chrome {
   termOpen: boolean;
   /** Only matters where the panel is a bottom sheet. */
   sheet: SheetState;
-  /** The first-visit note on how to move is showing, and takes a row of its own over the buttons along the foot. */
-  hint: boolean;
+  /**
+   * While the first-visit note on how to move is showing: how far its top
+   * stands above the foot of the row of buttons along the bottom of the map,
+   * as measured on the page (see `hintRise`). It grows as the words wrap, and
+   * when the hint wraps onto a row of its own above the buttons. Null once
+   * the hint has gone.
+   */
+  hintRise: number | null;
 }
+
+/** Before the hint has been measured: two lines of italic on a row of its own above a row of thumb-sized buttons, which reserves at least as much as it will need. */
+export const UNMEASURED_HINT_RISE = 112;
+/** Room kept between the hint's top and what the camera frames above it. */
+const HINT_CLEARANCE = 6;
 
 const COMPACT_MAX_WIDTH = 860;
 const COMPACT_MAX_HEIGHT = 500;
 
-/** Wide: header text plus the paper wash around it, the panel with its gaps, and the folded "Lines" tab with its gap. */
+/** Wide: the gap kept at the edges; header text plus the paper wash around it, the panel with its gaps, and the folded "Lines" tab with its gap. */
+const WIDE_EDGE_GAP = 18;
 const WIDE_HEADER_HEIGHT = 100;
 const WIDE_PANEL_WIDTH = 450;
 const WIDE_LINES_TAB_HEIGHT = 72;
-/** The move hint's row, two lines of italic on a compact screen, with its gap. */
-const HINT_ROW_HEIGHT = 68;
 
 /** Compact screens: the gap kept at the edges, and the side of a button big enough for a thumb. */
 const COMPACT_GAP = 10;
@@ -48,8 +58,10 @@ const SIDE_BOTTOM_ROW_HEIGHT = COMPACT_GAP + TAP + 8;
 const SHEET_HEADER_HEIGHT = COMPACT_GAP + TAP + 6 + TAP;
 const SHEET_BAND_HEIGHT = 6 + TAP + 4;
 /** The tour and layout buttons take a row just above the sheet. */
-const SHEET_BOTTOM_ROW_HEIGHT = 8 + TAP + 6;
-export const SHEET_PEEK_HEIGHT = 176;
+const SHEET_DOCK_GAP = 8;
+const SHEET_BOTTOM_ROW_HEIGHT = SHEET_DOCK_GAP + TAP + 6;
+/** A peek holds a title of up to two lines, a two-line blurb, Read more and Listen. */
+export const SHEET_PEEK_HEIGHT = 192;
 /** Sky left showing between the band and the button row while the sheet is expanded. */
 const SHEET_EXPANDED_SKY = 56;
 
@@ -74,11 +86,11 @@ export function sheetHeight(view: Size, sheet: SheetState): number {
 export function overlayInsets(view: Size, chrome: Chrome): Insets {
   switch (layoutMode(view)) {
     case "wide":
-      return { top: WIDE_HEADER_HEIGHT, right: WIDE_PANEL_WIDTH, bottom: chrome.termOpen || chrome.hint ? WIDE_LINES_TAB_HEIGHT : 0, left: 0 };
+      return { top: WIDE_HEADER_HEIGHT, right: WIDE_PANEL_WIDTH, bottom: wideFoot(chrome), left: 0 };
     case "side":
-      return { top: SIDE_HEADER_HEIGHT, right: sidePanelWidth(view) + 3 * COMPACT_GAP + TAP, bottom: SIDE_BOTTOM_ROW_HEIGHT + (chrome.hint ? HINT_ROW_HEIGHT : 0), left: 0 };
+      return { top: SIDE_HEADER_HEIGHT, right: sidePanelWidth(view) + 3 * COMPACT_GAP + TAP, bottom: Math.max(SIDE_BOTTOM_ROW_HEIGHT, hintFoot(COMPACT_GAP, chrome.hintRise)), left: 0 };
     case "sheet":
-      return { top: SHEET_HEADER_HEIGHT + SHEET_BAND_HEIGHT, right: 0, bottom: sheetHeight(view, chrome.sheet) + SHEET_BOTTOM_ROW_HEIGHT + sheetHintRow(chrome), left: 0 };
+      return { top: SHEET_HEADER_HEIGHT + SHEET_BAND_HEIGHT, right: 0, bottom: sheetHeight(view, chrome.sheet) + sheetFoot(chrome), left: 0 };
   }
 }
 
@@ -103,9 +115,25 @@ export function labelArea(view: Size, chrome: Chrome): Box {
   return { left: insets.left, top, right: view.width - insets.right, bottom: view.height - insets.bottom };
 }
 
+/** Pure: how far the hint's top stands above the foot of the row of buttons it shares the dock with, from their boxes on the page. */
+export function hintRise(hint: Box, dock: Box): number {
+  return dock.bottom - hint.top;
+}
+
+/** Wide: the folded "Lines" tab's row while a term is open, or as far up as the hint reaches, which on a narrow desktop is a row of its own above the corner. */
+function wideFoot({ termOpen, hintRise: rise }: Chrome): number {
+  const linesTab = termOpen || rise !== null ? WIDE_LINES_TAB_HEIGHT : 0;
+  return Math.max(linesTab, hintFoot(WIDE_EDGE_GAP, rise));
+}
+
 /** Over a sheet the hint stacks above the button row; an expanded sheet leaves no room for it, so it steps aside until the sheet folds. */
-function sheetHintRow(chrome: Chrome): number {
-  return chrome.hint && chrome.sheet === "peek" ? HINT_ROW_HEIGHT : 0;
+function sheetFoot({ sheet, hintRise: rise }: Chrome): number {
+  return Math.max(SHEET_BOTTOM_ROW_HEIGHT, sheet === "peek" ? hintFoot(SHEET_DOCK_GAP, rise) : 0);
+}
+
+/** The strip along the foot of the map up to just above the hint's top, given the gap under the dock; nothing once the hint has gone. */
+function hintFoot(dockGap: number, rise: number | null): number {
+  return rise === null ? 0 : dockGap + rise + HINT_CLEARANCE;
 }
 
 function sidePanelWidth(view: Size): number {

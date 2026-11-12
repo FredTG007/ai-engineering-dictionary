@@ -4,6 +4,7 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { Suspense, memo, useCallback, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { ZoomControls } from "@/components/map/ZoomControls";
 import { useDeviceTilt } from "@/hooks/useDeviceTilt";
+import { useHintRise } from "@/hooks/useHintRise";
 import { useMoveHint } from "@/hooks/useMoveHint";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useTour } from "@/hooks/useTour";
@@ -14,16 +15,19 @@ import { CAMERA_FOV } from "@/lib/map3d/cameraFraming";
 import { FORMAT_NAMES, type Format } from "@/lib/map3d/format";
 import { NARROW_VIEW_WIDTH } from "@/lib/map3d/labelLayout";
 import { relatedOrbit, relatedSlugs, type PulledNode, type RelationSources, type TermLinks } from "@/lib/map3d/relatedTerms";
-import { renderQualityFor, type RenderQuality } from "@/lib/map3d/renderQuality";
+import { PIXEL_RATIO_FLOOR, lowerPixelRatio, renderQualityFor, type RenderQuality } from "@/lib/map3d/renderQuality";
 import { focusNode } from "@/lib/map3d/stations";
 import { CURRICULUM_TOUR_ID, currentStop, tourOptions } from "@/lib/map3d/tour";
 import { reachedTerms } from "@/lib/map3d/trail";
+import { readDeviceSignals } from "./deviceSignals";
 import { takeFirstVisit } from "./firstVisit";
 import { FormatSwitch } from "./FormatSwitch";
 import { FormatGeometry } from "./formats/FormatGeometry";
 import { MoveHint } from "./MoveHint";
 import { CameraRig, type CameraRigHandle, type Journey } from "./scene/CameraRig";
 import { CanvasDescription } from "./scene/CanvasDescription";
+import { FrameRateWatch } from "./scene/FrameRateWatch";
+import { FreeAreaAttributes } from "./scene/FreeAreaAttributes";
 import { ContextLossWatch } from "./scene/ContextLossWatch";
 import { PaperHaze } from "./scene/PaperHaze";
 import { ReducedMotion } from "./scene/ReducedMotion";
@@ -36,6 +40,7 @@ import { StationPointer } from "./scene/StationPointer";
 import { useFramingPose } from "./scene/useFramingPose";
 import { useSpringLayout } from "./scene/useSpringLayout";
 import type { SceneColours } from "./sceneColours";
+import { TiltOffer } from "./TiltOffer";
 import { TourBar } from "./TourBar";
 import { useSceneColours } from "./useSceneColours";
 
@@ -82,7 +87,9 @@ export interface Map3dCanvasProps {
 export function Map3dCanvas(props: Map3dCanvasProps) {
   const { map, tracks, curriculum, links, narratedSlugs, format, onFormatChange, paletteId, linesCard, muted, onToggleMuted, onTourStop, onContextLost, ...state } = props;
   const built = useMemo(() => buildFormat(format, tracks, map, curriculum), [format, tracks, map, curriculum]);
-  const quality = useMemo(() => renderQualityFor({ coarsePointer: window.matchMedia("(pointer: coarse)").matches }), []);
+  const quality = useMemo(() => renderQualityFor(readDeviceSignals()), []);
+  const [pixelRatioCap, setPixelRatioCap] = useState(quality.maxPixelRatio);
+  const drawFewerPixels = useCallback(() => setPixelRatioCap(lowerPixelRatio), []);
   const relations = useMemo<RelationSources>(() => ({ links, tracks, curriculum }), [links, tracks, curriculum]);
   const tours = useMemo(() => tourOptions(tracks, curriculum), [tracks, curriculum]);
   const titles = useMemo(() => new Map(map.stations.map((station) => [station.slug, station.label])), [map]);
@@ -95,6 +102,8 @@ export function Map3dCanvas(props: Map3dCanvasProps) {
   const moveHint = useMoveHint();
   /** A running tour has the map to itself, so the hint waits for it to end. */
   const hintShowing = moveHint.showing && tour === null;
+  const dock = useRef<HTMLDivElement>(null);
+  const hintRise = useHintRise(dock, hintShowing);
 
   const tourStop = tour ? currentStop(tour) : null;
   const tourFlying = tour?.phase === "flying";
@@ -118,17 +127,18 @@ export function Map3dCanvas(props: Map3dCanvasProps) {
         data-format={format}
         frameloop="demand"
         flat
-        dpr={[1, quality.maxPixelRatio]}
+        dpr={[PIXEL_RATIO_FLOOR, pixelRatioCap]}
         gl={{ antialias: quality.antialias, alpha: true, powerPreference: "high-performance" }}
         camera={{ fov: CAMERA_FOV, near: 0.5, far: 600 }}
       >
         <ReducedMotion.Provider value={reducedMotion}>
-          <Scene built={built} tracks={tracks} relations={relations} startSlug={curriculum[0]} colours={colours} quality={quality} rig={rig} reveal={firstVisit} guide={guide} tilt={tilt.access === "on"} hint={hintShowing} {...state} />
+          <Scene built={built} tracks={tracks} relations={relations} startSlug={curriculum[0]} colours={colours} quality={quality} rig={rig} reveal={firstVisit} guide={guide} tilt={tilt.access === "on"} hintRise={hintRise} {...state} />
         </ReducedMotion.Provider>
         <ContextLossWatch onLost={onContextLost} />
+        {pixelRatioCap > PIXEL_RATIO_FLOOR && <FrameRateWatch onStruggle={drawFewerPixels} />}
         <CanvasDescription text={`3D map of AI engineering terms, drawn as a ${FORMAT_NAMES[format].toLowerCase()}. Use the station list or search to open a term.`} />
       </Canvas>
-      <div className="map3d__dock">
+      <div className="map3d__dock" ref={dock}>
         <div className="map3d__corner">
           <div className="map3d__tours">
             <TourBar
@@ -145,17 +155,14 @@ export function Map3dCanvas(props: Map3dCanvasProps) {
               onExit={exit}
             />
             <FormatSwitch format={format} onChange={onFormatChange} />
+            {tilt.access === "ask" && <TiltOffer place="row" onRequest={tilt.request} />}
           </div>
           {linesCard}
         </div>
         {hintShowing && <MoveHint onDismiss={moveHint.dismiss} />}
       </div>
       <div className="map3d__view-controls">
-        {tilt.access === "ask" && (
-          <button type="button" className="ink-button map3d__tilt" onClick={tilt.request} aria-label="Enable tilt">
-            <span className="map3d__tilt-verb">Enable</span>tilt
-          </button>
-        )}
+        {tilt.access === "ask" && <TiltOffer place="controls" onRequest={tilt.request} />}
         <ZoomControls
           onZoomIn={() => rig.current?.zoomBy(BUTTON_ZOOM_STEP)}
           onZoomOut={() => rig.current?.zoomBy(1 / BUTTON_ZOOM_STEP)}
@@ -190,8 +197,8 @@ interface SceneProps {
   guide: TourGuide | null;
   /** Lean the camera with the device's tilt. */
   tilt: boolean;
-  /** The move hint is showing, and covers a strip of the map. */
-  hint: boolean;
+  /** While the move hint shows, how far it reaches up from the foot of the dock: it covers that strip of the map. */
+  hintRise: number | null;
   selectedSlug: string | null;
   visited: ReadonlySet<string>;
   learned: ReadonlySet<string>;
@@ -202,13 +209,13 @@ interface SceneProps {
 }
 
 /** What every format shares: light, haze, stations, labels, picking and the camera, around the format's own geometry. */
-const Scene = memo(function Scene({ built, tracks, relations, startSlug, colours, quality, rig, reveal, guide, tilt, hint, selectedSlug, visited, learned, focusedTrackId, sheet, onSelect, onHover }: SceneProps) {
+const Scene = memo(function Scene({ built, tracks, relations, startSlug, colours, quality, rig, reveal, guide, tilt, hintRise, selectedSlug, visited, learned, focusedTrackId, sheet, onSelect, onHover }: SceneProps) {
   const { scene, format } = built;
   const angles = OVERVIEW_ANGLES[format];
   const termOpen = selectedSlug !== null;
   /** A tour opens a term at every stop, so the camera frames for an open panel from the start rather than re-framing on the first arrival. */
   const framedForPanel = termOpen || guide !== null;
-  const chrome = useMemo<Chrome>(() => ({ termOpen: framedForPanel, sheet, hint }), [framedForPanel, sheet, hint]);
+  const chrome = useMemo<Chrome>(() => ({ termOpen: framedForPanel, sheet, hintRise }), [framedForPanel, sheet, hintRise]);
   const overview = useFramingPose(scene.outline, angles, chrome);
   const narrowView = useThree((state) => state.size.width < NARROW_VIEW_WIDTH);
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
@@ -260,6 +267,7 @@ const Scene = memo(function Scene({ built, tracks, relations, startSlug, colours
         spotlight={spotlight}
       />
       <SelectionRings station={selectedStation} layout={layout} />
+      <FreeAreaAttributes chrome={chrome} />
       <Suspense fallback={null}>
         <SceneLabels labels={labels} layout={layout} halo={colours.page} chrome={chrome} />
       </Suspense>
