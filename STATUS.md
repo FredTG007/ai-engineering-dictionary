@@ -64,3 +64,34 @@
 - **Screenshots (local `out/` build, hint not dismissed):** `screenshots/constellation-v3/` has `overview-desktop`, `term-desktop`, `overview-iphone15`, `term-peek-iphone15`, `term-expanded-iphone15`, `tour-iphone15`, `overview-se`, `term-peek-se`, `overview-pixel7`, `term-peek-pixel7`, `landscape-iphone15` and `landscape-pixel7`, made by `scripts/shot-constellation-v3.mjs`.
 - **Known limits:** frame rate is still only measured under headless SwiftShader and says nothing about real phones. iOS still needs a tap before it grants tilt. Phones are emulated (Chromium with a mobile viewport, touch and user agent), not real Safari or real devices. On a 1024-wide desktop the hint wraps above the corner, a row the framing does not reserve; it only covers map edge. At the start of a tour on a phone the first stop is centred but the camera's journey framing can leave the top of the sky empty.
 
+
+### v3 constellation v4: full titles, hint room, filled tour stops, iOS safe area, adaptive quality
+
+- **Full titles in a phone's peek.** The peek no longer truncates a title with an ellipsis. It wraps onto at most two lines at a slightly smaller size (1.15rem), so "RLHF (Reinforcement Learning from Human Feedback)", "RAG (Retrieval-Augmented Generation)" and "DPO (Direct Preference Optimization)" show whole. To fit two title lines with the two-line blurb, Read more and Listen, the peek is now 192 px (was 176). That still leaves more than 55% of the screen to the map on iPhone 15, SE and Pixel 7. `SHEET_PEEK_HEIGHT`, `--sheet-height` and the check's `SHEET.peekHeight` move together.
+- **The hint's real height is reserved.** `hooks/useHintRise.ts` measures how far the move hint's top stands above the foot of the dock, with a ResizeObserver, and `chromeLayout` reserves exactly that. On a 1024-wide desktop with a term open, the hint wraps onto a row of its own above the corner, and the camera, lens and labels now frame the map above it. Before the first measurement, a conservative fallback reserves two lines on a row of their own (`UNMEASURED_HINT_RISE`). The hint is still shown; it is never hidden as the fix.
+- **Tour stops fill the map.** `lib/map3d/fillFreeArea.ts` (pure, unit-tested) slides the settled reading pose across the screen, keeping its angles and distance, so the scene around a station fills the free area. A station on the edge of the scene used to leave half a phone of empty sky; the picture now pans back over the scene, moving the station off-centre by at most 45% of the way to the edge. The camera never drops below the clearance over the scene. It applies to every reading pose: tour stops, taps and re-framing after a resize. Mid-flight lift is unchanged.
+- **iOS safe area and viewport.** `viewport-fit=cover` is set. The app shell keeps inside `env(safe-area-inset-*)`, so the header, search, band, dock, zoom, tilt and panels stay clear of the notch, Dynamic Island and home indicator. `contain: layout` makes the shell the box for fixed chrome too. A phone's bottom sheet runs on under the home indicator, with its words kept above it. The shell is sized from `window.visualViewport` (height and offsetTop; `hooks/useVisibleViewport.ts`, pure `lib/layout/visibleViewport.ts`), falling back to `100dvh` when the reader has pinched in or there is no visualViewport. When Safari's bars come and go, the canvas resizes and the map re-frames rather than chrome slipping behind a bar.
+- **Tilt offer.** On an upright phone the offer now reads "Enable tilt", with a small leaning-phone glyph, in the row over the sheet where there is room for the words (the band only had room for "tilt"). Elsewhere it stays above the zoom buttons, and the dock stops short of it. It is still only offered where the browser asks permission, still only asks on a tap, and goes once answered. It makes way for a running tour's buttons on a phone.
+- **Adaptive render quality.** `renderQualityFor` now reads device signals: pointer, screen size, `navigator.deviceMemory`, `hardwareConcurrency` and `saveData`. The tiers:
+  - a regular desktop keeps DPR 2, 220 motes and 30 fps
+  - a desktop short of memory or cores, or saving data, gets DPR 1.5, 150 motes and 24 fps
+  - a normal phone keeps DPR 1.5, 110 motes and 24 fps
+  - a small phone (short side under 380 px) gets DPR 1.25
+  - a low-end phone (2 GB or less, 2 cores or fewer, or saving data) gets DPR 1, 70 motes and 20 fps
+
+  While running, `FrameRateWatch` judges the gaps between drawn frames. Only gaps short enough to be part of an animation count (`lib/map3d/frameBudget.ts`). When the median falls under 16 fps it steps the pixel ratio down by 0.25, to a floor of 1. `frameloop="demand"` is unchanged.
+- **Checks.** `scripts/check-chrome-layout.mjs` keeps every earlier promise and adds:
+  - the hint never covers the framed map, on every screen and state. The canvas writes its framed area as `data-free-*` attributes (`FreeAreaAttributes`), so the check holds the real chrome against what the camera reserves.
+  - on phones, the full official titles of `rag`, `dpo` and `rlhf` in a peek, on at most two lines, with Read more and Listen still in it
+  - after a Foundations tour settles on `llm` on a phone, the top third of the framed map holds at least 35% of the ink per pixel that the whole map holds (the v3 empty-sky shot scores 9%)
+  - simulated iPhone 15 safe areas (CDP `Emulation.setSafeAreaInsetsOverride`; 47/34 px upright, 47/47/21 px on its side) at the overview, a term and a tour, with all chrome inside the safe area
+  - Reset view leaves seeded `aied:visited` and `aied:learned` exactly as they were
+
+  The tilt offer must read "Enable tilt". `scripts/measure-frames.mjs` counts drawn frames and draw calls, headless.
+- **Screenshots (local `out/` build, hint not dismissed):** `screenshots/constellation-v4/` has `overview-desktop`, `desktop-1024`, `overview-iphone15`, `term-peek-rag-iphone15`, `term-peek-rlhf-iphone15`, `tour-iphone15`, `tour-rag-iphone15`, `overview-se`, `term-peek-se`, `safe-area-iphone15` and `safe-area-landscape-iphone15`, made by `scripts/shot-constellation-v4.mjs`. Set `BASE` to shoot a preview.
+- **Known limits:**
+  - Frame rates are still only measured headless under SwiftShader, and say nothing about real phones.
+  - There has been no real iPhone Safari test. The safe areas are simulated, and the visualViewport and address-bar behaviour is reasoned rather than observed. The on-screen keyboard also shrinks the visual viewport, so opening search on iOS will re-frame the map above the keyboard.
+  - On a phone on its side with a notch, the map stops at the safe-area edge, leaving paper margins rather than drawing under the notch.
+  - The adaptive step-down only lowers resolution, never raises it again during a visit.
+  - With the hint showing, an iPhone SE's map between the band and the hint is about 190 px tall (the taller peek costs 16 px).
