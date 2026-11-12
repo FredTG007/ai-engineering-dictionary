@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { curriculumPosition } from "@/lib/content/curriculumNavigation";
 import type { PublishedTerm } from "@/lib/content/types";
+import type { SheetState } from "@/lib/layout/chromeLayout";
 import type { Track } from "@/lib/map/types";
 import type { TrackProgress } from "@/lib/progress/trackProgress";
 import { RoughUnderline } from "../sketch/RoughUnderline";
@@ -14,6 +15,7 @@ import { HeardInTheWild } from "./HeardInTheWild";
 import { InterviewCard } from "./InterviewCard";
 import { LearnedToggle } from "./LearnedToggle";
 import { ListenButton } from "./ListenButton";
+import { SheetHandle } from "./SheetHandle";
 import { TrackBadges } from "./TrackBadges";
 
 interface TermPanelProps {
@@ -25,6 +27,9 @@ interface TermPanelProps {
   /** Narration URL, or null while the term has no recorded audio. */
   audioSrc: string | null;
   titleOf: (slug: string) => string;
+  /** How far up the panel is where it is a bottom sheet. */
+  sheet: SheetState;
+  onSheetChange: (sheet: SheetState) => void;
   onToggleLearned: () => void;
   onSelect: (slug: string) => void;
   onClose: () => void;
@@ -32,17 +37,21 @@ interface TermPanelProps {
 }
 
 export function TermPanel(props: TermPanelProps) {
-  const { term, tracks, progressOf, orderedSlugs, learned, audioSrc, titleOf, onToggleLearned, onSelect, onClose, onExpand } = props;
+  const { term, tracks, progressOf, orderedSlugs, learned, audioSrc, titleOf, sheet, onSheetChange, onToggleLearned, onSelect, onClose, onExpand } = props;
   const [expanded, setExpanded] = useState(false);
   const position = curriculumPosition(orderedSlugs, term.slug);
 
   const toggleExpanded = () => {
-    if (!expanded) onExpand();
+    if (!expanded) {
+      onExpand();
+      onSheetChange("expanded");
+    }
     setExpanded(!expanded);
   };
 
   return (
     <aside className="panel" aria-label={term.title}>
+      <SheetHandle sheet={sheet} onChange={onSheetChange} />
       <div className="panel__topline">
         <span className="panel__counter">
           {position.index + 1} / {position.total}

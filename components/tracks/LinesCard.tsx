@@ -1,16 +1,22 @@
-"use client";
-
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 /** Folded-away legend shown while a term is open; expands to the full Lines list. */
-export function LinesCard({ learnedCount, total, children }: { learnedCount: number; total: number; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+interface LinesCardProps {
+  learnedCount: number;
+  total: number;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}
+
+export function LinesCard({ learnedCount, total, open, onToggle, children }: LinesCardProps) {
   return (
     <section className="lines-card" data-open={open} aria-label="Lines and progress">
-      <button type="button" className="lines-card__toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="lines-card__toggle" aria-expanded={open} onClick={onToggle}>
         <span className="lines-card__title">Lines</span>
         <span className="lines-card__summary">
-          {learnedCount} / {total} learned
+          {learnedCount} / {total}
+          <span className="lines-card__unit"> learned</span>
         </span>
         <span aria-hidden="true">{open ? "▾" : "▸"}</span>
       </button>

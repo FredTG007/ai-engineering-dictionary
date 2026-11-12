@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { SearchHit, TermSearch } from "@/lib/search/termSearch";
+import { useCoarsePointer } from "@/hooks/useCoarsePointer";
 import { useSlashShortcut } from "./useSlashShortcut";
 
 interface SearchBoxProps {
@@ -15,6 +16,8 @@ export function SearchBox({ search, onSelect }: SearchBoxProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const hits = query.trim() ? search(query) : [];
   useSlashShortcut(inputRef);
+  /** The "/" shortcut is for keyboards; on a phone it only crowds a narrow field. */
+  const placeholder = useCoarsePointer() ? "Search terms…" : "Search terms…  /";
 
   useEffect(() => setActiveIndex(0), [query]);
 
@@ -42,7 +45,7 @@ export function SearchBox({ search, onSelect }: SearchBoxProps) {
         ref={inputRef}
         className="search__input"
         type="search"
-        placeholder="Search terms…  /"
+        placeholder={placeholder}
         aria-label="Search terms"
         aria-controls="search-results"
         aria-activedescendant={hits[activeIndex] ? `hit-${hits[activeIndex].slug}` : undefined}

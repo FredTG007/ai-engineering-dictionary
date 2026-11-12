@@ -55,10 +55,18 @@
   --serif-display: var(--font-display), "Iowan Old Style", Georgia, serif;
   --serif-body: var(--font-body), "Iowan Old Style", Georgia, serif;
   --panel-width: 416px;
+  --panel-top: calc(var(--edge-gap) + 74px);
   --edge-gap: 18px;
+  /* The side of a round button, and the least height of any other control: both grow to a thumb's width where fingers do the pointing. */
+  --tap: 34px;
+  --tap-min: 0px;
   --radius: 3px;
   /* Paper grain: SVG fractal noise inlined as a data URI. */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.3 0 0 0 0 0.22 0 0 0 0.11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@media (pointer: coarse) {
+  :root { --tap: 44px; --tap-min: 44px; }
 }
 
 * { box-sizing: border-box; }
@@ -112,8 +120,8 @@ kbd {
 .ink-button {
   display: inline-grid;
   place-items: center;
-  min-width: 34px;
-  height: 34px;
+  min-width: var(--tap);
+  height: var(--tap);
   padding: 0 8px;
   background: var(--page-raised);
   border: 1.5px solid var(--ink);
@@ -205,7 +213,8 @@ kbd {
 .margin-note path { fill: none; stroke: var(--pencil); stroke-width: 1.6; stroke-linecap: round; }
 
 /* Left of the panel: the welcome card holds the same spot when no term is open. */
-.zoom-controls {
+.zoom-controls,
+.map3d__view-controls {
   position: absolute;
   right: calc(var(--panel-width) + 2 * var(--edge-gap));
   bottom: var(--edge-gap);
@@ -264,6 +273,7 @@ kbd {
 .search { position: relative; width: 280px; }
 .search__input {
   width: 100%;
+  min-height: var(--tap-min);
   padding: 8px 4px 6px;
   background: transparent;
   border: none;
@@ -278,6 +288,8 @@ kbd {
   top: calc(100% + 6px);
   left: 0;
   right: 0;
+  /* A field squeezed by its neighbours still gets results wide enough to read. */
+  min-width: 300px;
   margin: 0;
   padding: 4px;
   list-style: none;
@@ -307,12 +319,15 @@ kbd {
   cursor: pointer;
 }
 .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--page), 0 0 0 3.5px var(--ink); }
+/* The one-button switcher of compact screens. */
+.palette-cycle { display: none; padding: 0; }
+.palette-cycle__swatch { display: block; cursor: inherit; }
 
 /* ---------- Term panel (a notebook page) ---------- */
 
 .panel {
   position: absolute;
-  top: calc(var(--edge-gap) + 74px);
+  top: var(--panel-top);
   right: var(--edge-gap);
   bottom: var(--edge-gap);
   width: var(--panel-width);
@@ -329,6 +344,8 @@ kbd {
 }
 @keyframes slide-in { from { transform: translateX(16px); opacity: 0; } }
 .panel--welcome .footer { margin-top: 18px; }
+/* Only where the panel is a bottom sheet. */
+.sheet-handle { display: none; }
 .panel__topline {
   display: flex;
   align-items: center;
@@ -357,6 +374,7 @@ kbd {
 .panel__actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
 
 .read-more {
+  min-height: var(--tap-min);
   padding: 6px 2px;
   background: none;
   border: none;
@@ -398,6 +416,7 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: var(--tap-min);
   padding: 4px 0;
   background: none;
   border: none;
@@ -421,6 +440,7 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: var(--tap-min);
   padding: 3px 10px 4px 8px;
   background: none;
   border: 1.3px solid var(--ink);
@@ -473,6 +493,7 @@ kbd {
 }
 .interview-card__question { margin: 0 0 10px; font-family: var(--serif-display); font-size: 1.1rem; line-height: 1.4; }
 .interview-card__reveal {
+  min-height: var(--tap-min);
   padding: 0;
   background: none;
   border: none;
@@ -501,6 +522,7 @@ kbd {
 .quote { margin: 0 0 8px; padding-left: 12px; border-left: 2px solid var(--pencil); line-height: 1.45; font-style: italic; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
+  min-height: var(--tap-min);
   padding: 2px 10px 3px;
   background: none;
   border: 1.2px solid color-mix(in srgb, var(--ink) 55%, transparent);
@@ -544,6 +566,8 @@ kbd {
   display: flex;
   flex-direction: column;
 }
+/* In the 3D map the card is seated under the tour and layout buttons, and pushes them up as it unfolds; the height leaves room for them, the hint and the header. */
+.map3d__corner .lines-card { position: static; flex: none; max-height: calc(100dvh - 280px); }
 .lines-card__toggle {
   display: flex;
   align-items: baseline;
@@ -572,6 +596,7 @@ kbd {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: var(--tap-min);
   padding: 0;
   background: none;
   border: none;
@@ -587,7 +612,7 @@ kbd {
 .rough-progress__hatch { fill: none; stroke-width: 1.8; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .track-list__continue,
 .track-list__done { grid-area: action; font-size: 0.82rem; font-style: italic; }
-.track-list__continue { padding: 0; background: none; border: none; color: var(--accent); cursor: pointer; }
+.track-list__continue { min-width: var(--tap-min); min-height: var(--tap-min); padding: 0; background: none; border: none; color: var(--accent); cursor: pointer; }
 .track-list__done { color: #3f8f3a; }
 
 /* ---------- Footer ---------- */
@@ -599,6 +624,7 @@ kbd {
 .newsletter__input {
   flex: 1;
   min-width: 0;
+  min-height: var(--tap-min);
   padding: 4px 2px;
   background: transparent;
   border: none;
@@ -606,6 +632,7 @@ kbd {
   outline: none;
 }
 .newsletter__button {
+  min-height: var(--tap-min);
   padding: 3px 10px;
   background: var(--ink);
   color: var(--page);
@@ -618,6 +645,7 @@ kbd {
 /* ---------- Header view toggle ---------- */
 
 .view-toggle {
+  min-height: var(--tap-min);
   padding: 5px 14px 6px;
   background: var(--page-raised);
   border: 1.5px solid var(--ink);
@@ -640,22 +668,34 @@ kbd {
 @keyframes arrive-subway { from { opacity: 0; } }
 @keyframes arrive-constellation { from { opacity: 0; } }
 @keyframes arrive-spiral { from { opacity: 0; } }
-/* The tour picker, or a running tour's controls, over a quiet way to the other layouts. */
+/*
+ * Everything along the foot of the map, left of the zoom buttons, laid out in
+ * flow so that nothing in it can sit on anything else at any width. The
+ * corner holds the tour picker (or a running tour's controls), the way to
+ * the other layouts and, while a term is open, the folded "Lines" card. The
+ * hint shares their baseline, centred in what is left of the row; when that
+ * is too narrow to read it in, it wraps to a row of its own above them.
+ */
 .map3d__dock {
   position: absolute;
   left: var(--edge-gap);
+  right: calc(var(--panel-width) + 2 * var(--edge-gap) + var(--tap) + 12px);
   bottom: var(--edge-gap);
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap-reverse;
+  /* With the wrap reversed the rows stack upwards, and "start" is their foot. */
   align-items: flex-start;
-  gap: 8px;
-  max-width: min(92vw, 520px);
+  gap: 10px 14px;
+  pointer-events: none;
   z-index: 10;
 }
-.app[data-panel-open="true"] .map3d__dock { bottom: calc(var(--edge-gap) + 72px); }
+.map3d__dock > * { pointer-events: auto; }
+.map3d__corner,
+.map3d__tours { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
 .format-switch,
 .tour-bar { position: relative; }
 .format-switch__toggle {
+  min-height: var(--tap-min);
   padding: 2px 2px 3px;
   background: none;
   border: none;
@@ -685,6 +725,7 @@ kbd {
 }
 .format-switch__option,
 .tour-bar__option {
+  min-height: var(--tap-min);
   padding: 4px 10px 5px;
   background: none;
   border: none;
@@ -702,7 +743,7 @@ kbd {
 .format-switch__option[aria-pressed="true"] { font-weight: 600; }
 .format-switch__note { font-style: italic; font-weight: 400; color: var(--ink-soft); }
 .tour-bar__start {
-  height: 34px;
+  height: var(--tap);
   padding: 0 14px 1px;
   background: var(--page-raised);
   border: 1.5px solid var(--ink);
@@ -737,21 +778,24 @@ kbd {
 .tour-bar__place { color: var(--ink-soft); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .tour-bar__stop { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; font-size: 0.9rem; }
 .tour-bar__controls { display: flex; flex: none; gap: 6px; }
-.tour-bar__controls .ink-button:disabled { opacity: 0.4; cursor: default; }
+/* Faded but still solid, so the map's lines do not show through a disabled button. */
+.tour-bar__controls .ink-button:disabled { color: color-mix(in srgb, var(--ink) 35%, var(--page-raised)); border-color: color-mix(in srgb, var(--ink) 35%, var(--page-raised)); cursor: default; }
 .tour-bar__controls .ink-button[aria-pressed="false"] { color: var(--ink-soft); }
-/* Only offered where the browser asks first (iOS), and gone once answered. */
+/* The zoom buttons with, above them, the offer of tilt: only made where the browser asks first (iOS), and gone once answered. */
+.map3d__view-controls { align-items: flex-end; gap: 8px; }
+.map3d__view-controls .zoom-controls { position: static; }
 .map3d__tilt {
-  position: absolute;
-  right: calc(var(--panel-width) + 2 * var(--edge-gap));
-  bottom: calc(var(--edge-gap) + 132px);
-  height: 28px;
-  padding: 0 10px;
+  /* One run of words: as a grid, "Enable" and "tilt" would stack in cells of their own. */
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0 12px;
   border-radius: 16px 13px 17px 12px;
   font-family: var(--serif-display);
   font-style: italic;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   color: var(--ink-soft);
-  z-index: 10;
+  white-space: nowrap;
 }
 .scene-loading {
   display: flex;
@@ -780,9 +824,10 @@ kbd {
   font-size: 0.9rem;
   z-index: 9;
 }
-.map-note__text { margin: 0; }
-.map-note__dismiss { background: transparent; border: none; color: var(--ink); font-size: 1.2rem; line-height: 1; cursor: pointer; }
-.app[data-panel-open="true"] .map-note { left: calc((100% - var(--panel-width)) / 2); }
+.map-note__text { flex: 1; margin: 0; }
+.map-note__dismiss { flex: none; min-width: var(--tap-min); min-height: var(--tap-min); background: transparent; border: none; color: var(--ink); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+/* The move hint lives in the dock's flow: beside the corner while there is room to read it there, above it otherwise. */
+.map3d__dock .map-note { position: static; transform: none; flex: 1 1 340px; margin-inline: auto; }
 .station-list {
   position: absolute;
   width: 1px;
@@ -908,63 +953,217 @@ kbd {
 .export-buttons__label { font-style: italic; color: var(--ink-soft); font-size: 0.9rem; margin-right: 4px; }
 .chip:disabled { opacity: 0.45; cursor: default; }
 
-/* ---------- Small screens: panel becomes a bottom sheet ---------- */
+/* ---------- Compact screens: phones, and windows too small for the desktop layout ---------- */
 
-@media (max-width: 860px) {
-  :root { --edge-gap: 10px; }
-  .header { flex-direction: column; gap: 8px; }
+@media (max-width: 860px), (max-height: 500px) {
+  :root { --edge-gap: 10px; --tap: 44px; --tap-min: 44px; }
   .brand__title { font-size: 1.2rem; }
   .brand__byline { display: none; }
-  .header__tools { width: 100%; }
-  .search { flex: 1; width: auto; }
+  .header__tools { gap: 6px; }
+  .view-toggle { padding: 0 12px; white-space: nowrap; }
+  .view-toggle__verb { display: none; }
+  .palette-switcher { display: none; }
+  .palette-cycle { display: inline-grid; }
+  /* Text buttons grow to a thumb's height, so their underline moves from the box to the words. */
+  .read-more,
+  .format-switch__toggle {
+    display: inline-flex;
+    align-items: center;
+    border-bottom: none;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+    white-space: nowrap;
+  }
+  .format-switch__toggle { text-decoration-style: dashed; text-decoration-thickness: 1px; }
+  /* The notebook's margin moves in, leaving more of a narrow page for the words. */
+  .panel { background-position: -6px 0, 0 0, 0 0, 0 0; }
+  .panel__topline { padding: 2px 8px 0 46px; }
+  .panel__scroll { padding: 2px 16px 16px 46px; }
+  .panel__title { font-size: 1.55rem; }
+  .panel__actions { gap: 4px 16px; margin-bottom: 4px; }
+  .lines-card__toggle { flex: none; align-items: center; height: var(--tap); padding: 0 12px; }
+  /* A running tour's buttons take the row the layouts shared; the layouts come back when it ends. */
+  .map3d[data-touring="true"] .format-switch { display: none; }
+  .lines-card__unit { display: none; }
+  .track-list__item { grid-template-columns: 1fr auto auto; grid-template-areas: "name count action" "bar bar bar"; padding: 0 0 6px; }
+  .rough-progress { margin-top: 0; }
+  .zoom-controls { gap: 4px; }
+  .map3d__tours { flex-direction: row; align-items: center; gap: 10px; }
+  /* A running tour is its place and its buttons; the open card names the stop. The names stay for screen readers. */
+  .tour-bar--touring { gap: 6px; padding: 0; background: none; border: none; }
+  .tour-bar--touring .tour-bar__name,
+  .tour-bar--touring .tour-bar__stop { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .tour-bar__place { padding: 2px 6px; background: var(--page-raised); border-radius: 8px; white-space: nowrap; }
+  .tour-bar__controls { gap: 4px; }
+  .study__sheet { padding: 14px 14px 18px 46px; background-position: -6px 0, 0 0, 0 0; }
+  .flashcard__term { font-size: 1.5rem; }
+  .grade-buttons { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ---------- Upright phones: the panel is a bottom sheet that peeks or expands ---------- */
+
+@media (max-width: 860px) and (orientation: portrait) {
+  /* Keep these heights in step with lib/layout/chromeLayout.ts. Expanded, the sheet stops 272px from the top: header, band, a strip of sky and the button row. */
+  .app { --sheet-height: 176px; --band-top: calc(var(--edge-gap) + 2 * var(--tap) + 12px); }
+  .app[data-sheet="expanded"] { --sheet-height: max(176px, calc(100% - 272px)); }
+
+  /* Two rows: the title with the sound button, then search, views and paper. */
+  .header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto var(--tap);
+    grid-template-rows: var(--tap) var(--tap);
+    gap: 6px;
+    align-items: center;
+  }
+  .header__tools { display: contents; }
+  .brand { grid-area: 1 / 1 / 2 / 3; }
+  .sound-toggle { grid-area: 1 / 3; }
+  .search { grid-area: 2 / 1; position: static; width: auto; min-width: 0; }
+  .view-toggles { grid-area: 2 / 2; }
+  .palette-cycle { grid-area: 2 / 3; }
+  /* Results hang from the whole header, not from the narrow field. */
+  .search__results,
+  .search__empty { left: 0; right: 0; }
+  .search__empty { padding: 8px 10px; background: var(--page-raised); border-radius: var(--radius); }
+
+  /* The band under the header: the folded "Lines" tab on the left, tilt and zoom on the right. */
+  .lines-card,
+  .map3d__corner .lines-card {
+    position: fixed;
+    top: var(--band-top);
+    left: var(--edge-gap);
+    bottom: auto;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+    z-index: 25;
+  }
+  /* Unfolded, the list drops below the band and stops short of the buttons over the sheet. */
+  .lines-card__body {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    width: calc(100vw - 2 * var(--edge-gap));
+    max-height: calc(100dvh - var(--band-top) - var(--tap) - var(--sheet-height) - 76px - var(--hint-room));
+    padding: 8px 14px;
+    background: var(--grain), var(--page-raised);
+    border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .zoom-controls { display: none; }
+  .map3d__view-controls {
+    top: var(--band-top);
+    right: var(--edge-gap);
+    bottom: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+  .map3d__view-controls .zoom-controls { display: flex; flex-direction: row; }
+  .map3d__tilt-verb { display: none; }
+
+  /* One row over the sheet for the tour and the layouts; the hint, when showing, takes a row above it. */
+  .map3d__dock { right: var(--edge-gap); bottom: calc(var(--sheet-height) + 8px); z-index: 22; transition: bottom 0.22s ease; }
+  .map3d__corner { flex-direction: row; align-items: center; }
+  .map-note { bottom: calc(var(--sheet-height) + 8px); }
+  /* While the move hint takes its row over the buttons, the unfolded "Lines" list stops above it. */
+  .app { --hint-room: 0px; }
+  .app:has(.move-hint) { --hint-room: 72px; }
+  /* An expanded sheet is for reading and leaves only a strip of sky, too little for the hint's row; it comes back when the sheet folds to a peek. */
+  .app[data-sheet="expanded"] .move-hint { display: none; }
+  /* Menus rise from the foot of the screen, as on any phone. */
+  .format-switch__menu,
+  .tour-bar__menu {
+    position: fixed;
+    left: var(--edge-gap);
+    right: var(--edge-gap);
+    bottom: var(--edge-gap);
+    max-height: calc(100dvh - var(--band-top) - 2 * var(--edge-gap));
+    overflow-y: auto;
+  }
+
   .panel {
     top: auto;
     left: 0;
     right: 0;
     bottom: 0;
     width: auto;
-    height: 55vh;
-    border-radius: 10px 10px 0 0;
+    height: var(--sheet-height);
+    border-radius: 12px 12px 0 0;
+    transition: height 0.22s ease;
     animation-name: sheet-up;
   }
-  .panel--welcome { height: auto; max-height: 45vh; }
   @keyframes sheet-up { from { transform: translateY(20px); opacity: 0; } }
-  .zoom-controls { display: none; }
-  .view-toggle { padding: 4px 10px 5px; white-space: nowrap; }
-  .view-toggle__verb { display: none; }
-  .header__tools { gap: 6px; }
-  .search { min-width: 90px; }
-  .map3d .zoom-controls { display: flex; flex-direction: row; bottom: calc(46vh + var(--edge-gap)); right: var(--edge-gap); }
-  .app[data-panel-open="true"] .map3d .zoom-controls { bottom: calc(55vh + var(--edge-gap)); right: var(--edge-gap); }
-  .map-note { bottom: calc(46vh + var(--edge-gap) + 44px); }
-  /* One row over the sheet: tour and layouts on the left, zoom on the right. */
-  .map3d__dock {
-    bottom: calc(46vh + var(--edge-gap));
-    right: calc(var(--edge-gap) + 130px);
-    max-width: none;
-    flex-direction: row;
-    align-items: center;
-    gap: 12px;
+  .app[data-sheet-dragging] .panel,
+  .app[data-sheet-dragging] .map3d__dock { transition: none; }
+  .sheet-handle {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--tap);
+    padding: 0;
+    background: none;
+    border: none;
+    cursor: grab;
+    touch-action: none;
+    z-index: 2;
   }
-  .app[data-panel-open="true"] .map3d__dock { bottom: calc(55vh + var(--edge-gap)); }
-  /* A running tour keeps to the same row: its place and buttons, while the open card names the stop. The names stay for screen readers. */
-  .map3d[data-touring="true"] .format-switch { display: none; }
-  .tour-bar--touring { gap: 8px; padding: 0; background: none; border: none; }
-  .tour-bar--touring .tour-bar__name,
-  .tour-bar--touring .tour-bar__stop { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .tour-bar__place { padding: 2px 6px; background: var(--page-raised); border-radius: 8px; white-space: nowrap; }
-  /* Only as tall as the map left between the header (and, with a term open, the folded "Lines" tab) and the button row. */
-  .tour-bar__menu { max-height: calc(54vh - 170px); }
-  .app[data-panel-open="true"] .tour-bar__menu { max-height: calc(45vh - 210px); }
-  .tour-bar__controls { gap: 4px; }
-  .map3d__tilt { top: 104px; bottom: auto; right: var(--edge-gap); height: 26px; }
-  /* Below the folded "Lines" tab, which takes its spot while a term is open. */
-  .app[data-panel-open="true"] .map3d__tilt { top: 158px; }
-  .lines-card { width: auto; right: var(--edge-gap); top: 104px; bottom: auto; max-height: 50vh; z-index: 25; }
+  /* The term's sheet keeps its close button clear of the handle. */
+  .panel:not(.panel--welcome) .sheet-handle { right: calc(var(--tap) + 12px); }
+  .sheet-handle__grip {
+    position: absolute;
+    top: 6px;
+    left: calc(50vw - 22px);
+    width: 44px;
+    height: 4px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--ink) 35%, transparent);
+  }
+  .panel__eyebrow { margin: 14px 0 2px; }
+
+  /* A peek: the name, a two-line blurb, Listen and the way in. The rest waits for the expanded sheet. */
+  .app[data-sheet="peek"] .panel__scroll { overflow: hidden; }
+  .app[data-sheet="peek"] .panel__title { margin-top: 0; font-size: 1.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .app[data-sheet="peek"] .panel--welcome .panel__title { margin-top: 4px; white-space: normal; }
+  .app[data-sheet="peek"] .panel__description {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    margin-bottom: 4px;
+    font-size: 0.95rem;
+    line-height: 1.4;
+  }
+  .app[data-sheet="peek"] .panel:not(.panel--welcome) .panel__underline,
+  .app[data-sheet="peek"] .track-badges,
+  .app[data-sheet="peek"] .learned-toggle,
+  .app[data-sheet="peek"] .curriculum-nav,
+  .app[data-sheet="peek"] .panel__actions ~ *,
+  .app[data-sheet="peek"] .panel--welcome .panel__description,
+  .app[data-sheet="peek"] .panel--welcome .panel-section,
+  .app[data-sheet="peek"] .panel--welcome .footer { display: none; }
+
   .study { padding-top: 112px; }
-  .study__sheet { padding: 14px 14px 18px 46px; background-position: -6px 0, 0 0, 0 0; }
-  .flashcard__term { font-size: 1.5rem; }
-  .grade-buttons { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ---------- Phones on their side and short windows: the panel stays at the side, narrower ---------- */
+
+@media (orientation: landscape) and (max-width: 860px), (orientation: landscape) and (max-height: 500px) {
+  /* Keep these in step with lib/layout/chromeLayout.ts. */
+  :root { --panel-width: min(340px, 40vw); --panel-top: calc(var(--edge-gap) + var(--tap) + 8px); }
+  .header { align-items: center; }
+  .search { flex: 1 1 140px; width: auto; min-width: 110px; max-width: 220px; }
+  /* Folded, the "Lines" tab shares the row with the tour and the layouts; unfolded, it takes the corner and lifts them. */
+  /* When the row is too short for all of them, the "Lines" tab steps up a row rather than run under the zoom buttons. */
+  .map3d__corner { flex-direction: row; flex-wrap: wrap-reverse; align-items: flex-end; }
+  .map3d__corner .lines-card { order: -1; width: auto; max-height: calc(100dvh - 190px); }
+  .map3d__corner:has(.lines-card[data-open="true"]) { flex-direction: column; align-items: flex-start; }
+  .map3d__corner:has(.lines-card[data-open="true"]) .lines-card { order: 0; width: 290px; }
+  .study { padding-top: 70px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

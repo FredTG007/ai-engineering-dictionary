@@ -2,7 +2,7 @@ import { CameraControls, type CameraControlsImpl } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref } from "react";
 import { Box3, Vector3, type PerspectiveCamera } from "three";
-import { overlayInsets } from "@/components/map/overlayInsets";
+import { framingInsets, overlayInsets, type Chrome } from "@/lib/layout/chromeLayout";
 import { CAMERA_FOV, freeAreaCentre, type CameraPose, type OrbitAngles } from "@/lib/map3d/cameraFraming";
 import { flightSeconds, poseAlongFlight } from "@/lib/map3d/flight";
 import { frameSeconds } from "@/lib/map3d/motion";
@@ -62,7 +62,8 @@ interface CameraRigProps {
   focus: Vec3 | null;
   /** The track to frame while no station is selected, or null to show everything. */
   focusedTrackId: string | null;
-  termOpen: boolean;
+  /** What covers the map: the camera frames what is left, and keeps what it looks at in the middle of it. */
+  chrome: Chrome;
   /** Open with a slow reveal of the overview instead of starting on it. A change of format always arrives that way. */
   reveal: boolean;
   /** Fingers drag with a little more smoothing than a mouse. */
@@ -103,7 +104,7 @@ interface Placement {
  * one. When the screen changes size the camera eases to the same view framed
  * for the new size, unless the reader has moved it since.
  */
-export function CameraRig({ ref, scene, angles, overview, focus, focusedTrackId, termOpen, reveal, touch, journey, tilt }: CameraRigProps) {
+export function CameraRig({ ref, scene, angles, overview, focus, focusedTrackId, chrome, reveal, touch, journey, tilt }: CameraRigProps) {
   const controls = useRef<CameraControlsImpl>(null);
   const flight = useRef<Flight | null>(null);
   const anchor = useRef<Anchor>("destination");
@@ -112,12 +113,12 @@ export function CameraRig({ ref, scene, angles, overview, focus, focusedTrackId,
   const invalidate = useThree((state) => state.invalidate);
   const instant = useContext(ReducedMotion);
   const region = useMemo(() => scene.regions.find((candidate) => candidate.trackId === focusedTrackId)?.points ?? scene.outline, [scene, focusedTrackId]);
-  const regionPose = useFramingPose(region, angles, termOpen);
+  const regionPose = useFramingPose(region, angles, chrome);
   const ceiling = useMemo(() => Math.max(...scene.outline.map((point) => point.y)), [scene]);
   const size = useThree((state) => state.size);
-  const reading = readingDistance(size, overlayInsets(size, true), CAMERA_FOV);
+  const reading = readingDistance(size, framingInsets(size, { ...chrome, termOpen: true }), CAMERA_FOV);
 
-  useLensCentredOnFreeArea(termOpen);
+  useLensCentredOnFreeArea(chrome);
   usePanLimits(controls, scene);
   useTakeOverOnControl(controls, flight, anchor);
   useParallax(controls, !instant && !touring, tilt);
@@ -238,13 +239,14 @@ function revealPose(overview: CameraPose): CameraPose {
 
 /**
  * Shifts the lens so the point the camera looks at is drawn in the middle of
- * the area the header and panel leave free, at any zoom. When a panel opens
- * or closes the picture slides over rather than jumping.
+ * the area the chrome leaves free, at any zoom. When a panel opens or closes,
+ * or a bottom sheet is expanded or folded, the picture slides over rather
+ * than jumping.
  */
-function useLensCentredOnFreeArea(termOpen: boolean) {
+function useLensCentredOnFreeArea(chrome: Chrome) {
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
   const size = useThree((state) => state.size);
-  const centre = useMemo(() => freeAreaCentre(overlayInsets(size, termOpen)), [size, termOpen]);
+  const centre = useMemo(() => freeAreaCentre(overlayInsets(size, chrome)), [size, chrome]);
   const shift = useRef({ x: centre.x, y: centre.y });
   const apply = () => camera.setViewOffset(size.width, size.height, -shift.current.x, -shift.current.y, size.width, size.height);
 

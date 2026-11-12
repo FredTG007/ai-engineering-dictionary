@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { SubwayMapView, type SubwayMapViewProps } from "@/components/map/SubwayMapView";
 import { useFormat } from "@/hooks/useFormat";
 import { useWebglSupport } from "@/hooks/useWebglSupport";
@@ -30,6 +30,8 @@ interface Subway3dViewProps extends SubwayMapViewProps {
   /** A tour has landed on a term, which should now be opened. */
   onTourStop: (slug: string) => void;
   paletteId: string;
+  /** The folded "Lines" legend shown while a term is open, or null. The 3D map seats it among its own buttons. */
+  linesCard: ReactNode;
   /** Told once the 2D map has taken the scene's place, so the header stops offering it. */
   onFallback: () => void;
 }
@@ -38,13 +40,18 @@ interface Subway3dViewProps extends SubwayMapViewProps {
  * The 3D map when the device can draw it, otherwise the 2D map with a short
  * notice. The scene itself is loaded on demand.
  */
-export function Subway3dView({ tracks, curriculum, links, narratedSlugs, visited, muted, onToggleMuted, onTourStop, paletteId, onFallback, ...mapProps }: Subway3dViewProps) {
+export function Subway3dView({ tracks, curriculum, links, narratedSlugs, visited, muted, onToggleMuted, onTourStop, paletteId, linesCard, onFallback, ...mapProps }: Subway3dViewProps) {
   const webgl = useWebglSupport();
   const { format, setFormat } = useFormat();
   const [sceneGone, setSceneGone] = useState(false);
   const giveUp = useCallback(() => setSceneGone(true), []);
   const usingFallback = webgl === "unsupported" || sceneGone;
-  const fallback = <FlatMapFallback {...mapProps} />;
+  const fallback = (
+    <>
+      <FlatMapFallback {...mapProps} />
+      {linesCard}
+    </>
+  );
 
   useEffect(() => {
     if (usingFallback) onFallback();
@@ -67,6 +74,8 @@ export function Subway3dView({ tracks, curriculum, links, narratedSlugs, visited
         visited={visited}
         learned={mapProps.learned}
         focusedTrackId={mapProps.focusedTrackId}
+        sheet={mapProps.sheet}
+        linesCard={linesCard}
         muted={muted}
         onToggleMuted={onToggleMuted}
         onSelect={mapProps.onSelect}

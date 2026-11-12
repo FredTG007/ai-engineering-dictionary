@@ -118,6 +118,13 @@ test("a label that would be cut off by the edge of the visible area takes a side
   assert.equal(declutterLabels([request("roomy")], { ...visible, right: 1000 })[0].side, "e");
 });
 
+test("a line's name that would be cut off on every side is left out rather than drawn under the chrome", () => {
+  const lineName = labelPriority({ selected: false, hovered: false, lineName: true, onFocusedLine: false, related: false, start: false, interchange: false, reached: false });
+  const tight = { left: 90, top: 90, right: 110, bottom: 110 };
+  assert.deepEqual(declutterLabels([request("name", { priority: lineName })], tight), []);
+  assert.deepEqual(ids(declutterLabels([request("pinned", { priority: PINNED_PRIORITY })], tight)), ["pinned"]);
+});
+
 test("a selected or hovered label is drawn even with no side free", () => {
   const crowd = crowdAround({ x: 100, y: 100 });
   assert.deepEqual(labelled(declutterLabels([...crowd, request("hovered", { priority: PINNED_PRIORITY })])), ["hovered"]);

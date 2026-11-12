@@ -1,11 +1,13 @@
 "use client";
 
 import { Canvas, useThree } from "@react-three/fiber";
-import { Suspense, memo, useCallback, useMemo, useRef, useState, type Ref } from "react";
+import { Suspense, memo, useCallback, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { ZoomControls } from "@/components/map/ZoomControls";
 import { useDeviceTilt } from "@/hooks/useDeviceTilt";
+import { useMoveHint } from "@/hooks/useMoveHint";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useTour } from "@/hooks/useTour";
+import type { Chrome, SheetState } from "@/lib/layout/chromeLayout";
 import type { SubwayMap, Track } from "@/lib/map/types";
 import { OVERVIEW_ANGLES, buildFormat, type FormatScene } from "@/lib/map3d/buildFormat";
 import { CAMERA_FOV } from "@/lib/map3d/cameraFraming";
@@ -57,6 +59,10 @@ export interface Map3dCanvasProps {
   visited: ReadonlySet<string>;
   learned: ReadonlySet<string>;
   focusedTrackId: string | null;
+  /** How far up the bottom sheet is, where the panel is one. */
+  sheet: SheetState;
+  /** The folded "Lines" legend, seated under the tour and layout buttons; null while no term is open. */
+  linesCard: ReactNode;
   /** The site's sound setting; tour narration follows it. */
   muted: boolean;
   onToggleMuted: () => void;
@@ -74,7 +80,7 @@ export interface Map3dCanvasProps {
  * page load.
  */
 export function Map3dCanvas(props: Map3dCanvasProps) {
-  const { map, tracks, curriculum, links, narratedSlugs, format, onFormatChange, paletteId, muted, onToggleMuted, onTourStop, onContextLost, ...state } = props;
+  const { map, tracks, curriculum, links, narratedSlugs, format, onFormatChange, paletteId, linesCard, muted, onToggleMuted, onTourStop, onContextLost, ...state } = props;
   const built = useMemo(() => buildFormat(format, tracks, map, curriculum), [format, tracks, map, curriculum]);
   const quality = useMemo(() => renderQualityFor({ coarsePointer: window.matchMedia("(pointer: coarse)").matches }), []);
   const relations = useMemo<RelationSources>(() => ({ links, tracks, curriculum }), [links, tracks, curriculum]);
@@ -86,6 +92,9 @@ export function Map3dCanvas(props: Map3dCanvasProps) {
   const [firstVisit] = useState(takeFirstVisit);
   const rig = useRef<CameraRigHandle>(null);
   const { tour, start, play, pause, next, prev, exit, land } = useTour({ narrated: narratedSlugs, muted, onArrive: onTourStop });
+  const moveHint = useMoveHint();
+  /** A running tour has the map to itself, so the hint waits for it to end. */
+  const hintShowing = moveHint.showing && tour === null;
 
   const tourStop = tour ? currentStop(tour) : null;
   const tourFlying = tour?.phase === "flying";
@@ -114,39 +123,46 @@ export function Map3dCanvas(props: Map3dCanvasProps) {
         camera={{ fov: CAMERA_FOV, near: 0.5, far: 600 }}
       >
         <ReducedMotion.Provider value={reducedMotion}>
-          <Scene built={built} tracks={tracks} relations={relations} startSlug={curriculum[0]} colours={colours} quality={quality} rig={rig} reveal={firstVisit} guide={guide} tilt={tilt.access === "on"} {...state} />
+          <Scene built={built} tracks={tracks} relations={relations} startSlug={curriculum[0]} colours={colours} quality={quality} rig={rig} reveal={firstVisit} guide={guide} tilt={tilt.access === "on"} hint={hintShowing} {...state} />
         </ReducedMotion.Provider>
         <ContextLossWatch onLost={onContextLost} />
         <CanvasDescription text={`3D map of AI engineering terms, drawn as a ${FORMAT_NAMES[format].toLowerCase()}. Use the station list or search to open a term.`} />
       </Canvas>
       <div className="map3d__dock">
-        <TourBar
-          options={tours}
-          tour={tour}
-          titleOf={(slug) => titles.get(slug) ?? slug}
-          muted={muted}
-          onToggleMuted={onToggleMuted}
-          onStart={start}
-          onPlay={play}
-          onPause={pause}
-          onNext={next}
-          onPrev={prev}
-          onExit={exit}
-        />
-        <FormatSwitch format={format} onChange={onFormatChange} />
+        <div className="map3d__corner">
+          <div className="map3d__tours">
+            <TourBar
+              options={tours}
+              tour={tour}
+              titleOf={(slug) => titles.get(slug) ?? slug}
+              muted={muted}
+              onToggleMuted={onToggleMuted}
+              onStart={start}
+              onPlay={play}
+              onPause={pause}
+              onNext={next}
+              onPrev={prev}
+              onExit={exit}
+            />
+            <FormatSwitch format={format} onChange={onFormatChange} />
+          </div>
+          {linesCard}
+        </div>
+        {hintShowing && <MoveHint onDismiss={moveHint.dismiss} />}
       </div>
-      {tilt.access === "ask" && (
-        <button type="button" className="ink-button map3d__tilt" onClick={tilt.request}>
-          Enable tilt
-        </button>
-      )}
-      <ZoomControls
-        onZoomIn={() => rig.current?.zoomBy(BUTTON_ZOOM_STEP)}
-        onZoomOut={() => rig.current?.zoomBy(1 / BUTTON_ZOOM_STEP)}
-        onFit={showOverview}
-        fitLabel="Reset view"
-      />
-      {tour === null && <MoveHint />}
+      <div className="map3d__view-controls">
+        {tilt.access === "ask" && (
+          <button type="button" className="ink-button map3d__tilt" onClick={tilt.request} aria-label="Enable tilt">
+            <span className="map3d__tilt-verb">Enable</span>tilt
+          </button>
+        )}
+        <ZoomControls
+          onZoomIn={() => rig.current?.zoomBy(BUTTON_ZOOM_STEP)}
+          onZoomOut={() => rig.current?.zoomBy(1 / BUTTON_ZOOM_STEP)}
+          onFit={showOverview}
+          fitLabel="Reset view"
+        />
+      </div>
     </div>
   );
 }
@@ -174,22 +190,26 @@ interface SceneProps {
   guide: TourGuide | null;
   /** Lean the camera with the device's tilt. */
   tilt: boolean;
+  /** The move hint is showing, and covers a strip of the map. */
+  hint: boolean;
   selectedSlug: string | null;
   visited: ReadonlySet<string>;
   learned: ReadonlySet<string>;
   focusedTrackId: string | null;
+  sheet: SheetState;
   onSelect: (slug: string) => void;
   onHover: (slug: string | null) => void;
 }
 
 /** What every format shares: light, haze, stations, labels, picking and the camera, around the format's own geometry. */
-const Scene = memo(function Scene({ built, tracks, relations, startSlug, colours, quality, rig, reveal, guide, tilt, selectedSlug, visited, learned, focusedTrackId, onSelect, onHover }: SceneProps) {
+const Scene = memo(function Scene({ built, tracks, relations, startSlug, colours, quality, rig, reveal, guide, tilt, hint, selectedSlug, visited, learned, focusedTrackId, sheet, onSelect, onHover }: SceneProps) {
   const { scene, format } = built;
   const angles = OVERVIEW_ANGLES[format];
   const termOpen = selectedSlug !== null;
   /** A tour opens a term at every stop, so the camera frames for an open panel from the start rather than re-framing on the first arrival. */
   const framedForPanel = termOpen || guide !== null;
-  const overview = useFramingPose(scene.outline, angles, framedForPanel);
+  const chrome = useMemo<Chrome>(() => ({ termOpen: framedForPanel, sheet, hint }), [framedForPanel, sheet, hint]);
+  const overview = useFramingPose(scene.outline, angles, chrome);
   const narrowView = useThree((state) => state.size.width < NARROW_VIEW_WIDTH);
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
   const trackColours = useMemo(() => new Map(tracks.map((track) => [track.id, track.colour])), [tracks]);
@@ -241,7 +261,7 @@ const Scene = memo(function Scene({ built, tracks, relations, startSlug, colours
       />
       <SelectionRings station={selectedStation} layout={layout} />
       <Suspense fallback={null}>
-        <SceneLabels labels={labels} layout={layout} halo={colours.page} termOpen={termOpen} />
+        <SceneLabels labels={labels} layout={layout} halo={colours.page} chrome={chrome} />
       </Suspense>
       <StationPointer stations={scene.stations} layout={layout} onHover={hover} onSelect={onSelect} />
       <CameraRig
@@ -251,7 +271,7 @@ const Scene = memo(function Scene({ built, tracks, relations, startSlug, colours
         overview={overview}
         focus={centre?.position ?? null}
         focusedTrackId={focusedTrackId}
-        termOpen={framedForPanel}
+        chrome={chrome}
         reveal={reveal}
         touch={quality.touch}
         journey={guide?.journey ?? null}

@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useElementSize } from "@/hooks/useElementSize";
 import { usePanZoom } from "@/hooks/usePanZoom";
+import { overlayInsets, type SheetState } from "@/lib/layout/chromeLayout";
 import type { MapStation, SubwayMap } from "@/lib/map/types";
 import { centreOn, fitContent, type Size, type Viewport } from "@/lib/map/viewport";
 import { PaperGrid } from "./PaperGrid";
-import { overlayInsets } from "./overlayInsets";
 import { StartHereNote } from "./StartHereNote";
 import { Station } from "./Station";
 import { TrackLine } from "./TrackLine";
@@ -25,11 +25,13 @@ export interface SubwayMapViewProps {
   selectedSlug: string | null;
   learned: ReadonlySet<string>;
   focusedTrackId: string | null;
+  /** How far up the bottom sheet is, where the panel is one. */
+  sheet: SheetState;
   onSelect: (slug: string) => void;
   onHover: (slug: string | null) => void;
 }
 
-export function SubwayMapView({ map, startSlug, colourOf, selectedSlug, learned, focusedTrackId, onSelect, onHover }: SubwayMapViewProps) {
+export function SubwayMapView({ map, startSlug, colourOf, selectedSlug, learned, focusedTrackId, sheet, onSelect, onHover }: SubwayMapViewProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const size = useElementSize(svgRef);
   const { viewport, setViewport, flyTo, zoomBy, wasDragged, handlers } = usePanZoom(svgRef, { x: 0, y: 0, scale: 1 });
@@ -38,11 +40,11 @@ export function SubwayMapView({ map, startSlug, colourOf, selectedSlug, learned,
 
   const termOpen = selectedSlug !== null;
   const fitView = useCallback(
-    (view: Size) => fitContent({ width: map.width, height: map.height }, view, overlayInsets(view, termOpen), FIT_MIN_SCALE),
-    [map.width, map.height, termOpen],
+    (view: Size) => fitContent({ width: map.width, height: map.height }, view, overlayInsets(view, { termOpen, sheet, hint: false }), FIT_MIN_SCALE),
+    [map.width, map.height, termOpen, sheet],
   );
 
-  useViewportFollowsSelection(size, selectedStation, viewport.scale, fitView, setViewport, flyTo);
+  useViewportFollowsSelection(size, selectedStation, viewport.scale, sheet, fitView, setViewport, flyTo);
 
   const activate = useCallback((slug: string) => !wasDragged() && onSelect(slug), [wasDragged, onSelect]);
   const isDimmed = (trackIds: string[]) => focusedTrackId !== null && !trackIds.includes(focusedTrackId);
@@ -88,6 +90,7 @@ function useViewportFollowsSelection(
   size: Size | null,
   station: MapStation | undefined,
   currentScale: number,
+  sheet: SheetState,
   fitView: (view: Size) => Viewport,
   setViewport: (viewport: Viewport) => void,
   flyTo: (viewport: Viewport) => void,
@@ -99,7 +102,7 @@ function useViewportFollowsSelection(
   useEffect(() => {
     if (!size) return;
     const target = station
-      ? centreOn(station.position, Math.max(scale.current, FOCUS_SCALE), size, overlayInsets(size, true))
+      ? centreOn(station.position, Math.max(scale.current, FOCUS_SCALE), size, overlayInsets(size, { termOpen: true, sheet, hint: false }))
       : null;
     if (!placed.current) {
       placed.current = true;
@@ -107,7 +110,7 @@ function useViewportFollowsSelection(
     } else if (target) {
       flyTo(target);
     }
-    // Only a new selection (or the first measurement) should move the camera.
+    // Only a new selection, the sheet moving over the station, or the first measurement should move the camera.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [station, size === null]);
+  }, [station, sheet, size === null]);
 }

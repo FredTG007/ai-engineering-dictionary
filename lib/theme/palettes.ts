@@ -19,6 +19,12 @@ export function findPalette(id: string): Palette {
   return PALETTES.find((palette) => palette.id === id) ?? PALETTES[0];
 }
 
+/** Pure: the palette after this one, round and round, for a switcher with a single button. */
+export function nextPalette(id: string): Palette {
+  const index = PALETTES.findIndex((palette) => palette.id === id);
+  return PALETTES[(index + 1) % PALETTES.length];
+}
+
 /**
  * Inline script for <head>: applies the stored palette before first paint so
  * returning visitors don't see the default colours flash.

@@ -2,7 +2,7 @@ import { Text } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useContext, useEffect, useRef } from "react";
 import { Matrix4, Vector3, type Camera, type Object3D, type PerspectiveCamera } from "three";
-import { controlsRowHeight, overlayInsets } from "@/components/map/overlayInsets";
+import { labelArea, type Chrome } from "@/lib/layout/chromeLayout";
 import type { Box, LabelSide, Point } from "@/lib/map/types";
 import type { Size } from "@/lib/map/viewport";
 import { worldUnitsPerPixel } from "@/lib/map3d/cameraFraming";
@@ -49,7 +49,8 @@ interface SceneLabelsProps {
   /** Where each node is right now; a station's label follows its node. */
   layout: LiveLayout;
   halo: string;
-  termOpen: boolean;
+  /** What covers the map; labels keep to the part left showing. */
+  chrome: Chrome;
 }
 
 /**
@@ -60,7 +61,7 @@ interface SceneLabelsProps {
  * costly part of a frame, so a frame in which nothing it depends on changed
  * (the sky drifting behind a still camera) skips it.
  */
-export function SceneLabels({ labels, layout, halo, termOpen }: SceneLabelsProps) {
+export function SceneLabels({ labels, layout, halo, chrome }: SceneLabelsProps) {
   const texts = useRef(new Map<string, LabelText>());
   const motions = useRef(new Map<string, LabelMotion>());
   const laidOut = useRef<LaidOut | null>(null);
@@ -68,12 +69,12 @@ export function SceneLabels({ labels, layout, halo, termOpen }: SceneLabelsProps
   const invalidate = useThree((state) => state.invalidate);
   const instant = useContext(ReducedMotion);
 
-  useEffect(() => invalidate(), [labels, halo, termOpen, invalidate]);
+  useEffect(() => invalidate(), [labels, halo, chrome, invalidate]);
   useFrame(({ camera, size }, delta) => {
-    const inputs: LaidOut = { labels, termOpen, size, revision: layout.revision, measured: measuredCount(texts.current), view: viewOf(camera) };
+    const inputs: LaidOut = { labels, chrome, size, revision: layout.revision, measured: measuredCount(texts.current), view: viewOf(camera) };
     if (!moving.current && laidOut.current && sameInputs(laidOut.current, inputs)) return;
     laidOut.current = inputs;
-    const view: LabelView = { camera: camera as PerspectiveCamera, size, visible: uncoveredArea(size, termOpen), positionOf: (label) => (label.node ? layout.positionOf(label.node) : label.position) };
+    const view: LabelView = { camera: camera as PerspectiveCamera, size, visible: labelArea(size, chrome), positionOf: (label) => (label.node ? layout.positionOf(label.node) : label.position) };
     moving.current = layOut(labels, texts.current, motions.current, view, instant ? 0 : frameSeconds(delta, moving.current));
     if (moving.current) invalidate();
   });
@@ -104,7 +105,7 @@ export function SceneLabels({ labels, layout, halo, termOpen }: SceneLabelsProps
 /** Everything a layout was computed from; while none of it changes, neither does the layout. */
 interface LaidOut {
   labels: SceneLabel[];
-  termOpen: boolean;
+  chrome: Chrome;
   size: Size;
   /** The node layout's revision. */
   revision: number;
@@ -127,22 +128,16 @@ function measuredCount(texts: Map<string, LabelText>): number {
 }
 
 function sameInputs(a: LaidOut, b: LaidOut): boolean {
-  return a.labels === b.labels && a.termOpen === b.termOpen && a.size === b.size && a.revision === b.revision && a.measured === b.measured && a.view.every((value, index) => value === b.view[index]);
+  return a.labels === b.labels && a.chrome === b.chrome && a.size === b.size && a.revision === b.revision && a.measured === b.measured && a.view.every((value, index) => value === b.view[index]);
 }
 
 interface LabelView {
   camera: PerspectiveCamera;
   size: Size;
-  /** The part of the canvas no panel covers. */
+  /** The part of the canvas labels may be drawn in. */
   visible: Box;
   /** Where a label's station is right now. */
   positionOf: (label: SceneLabel) => Vec3;
-}
-
-/** The canvas minus what the side panel or bottom sheet and, on a phone, the button row over the sheet cover. The header is left in: the map shows through around it. */
-function uncoveredArea(size: Size, termOpen: boolean): Box {
-  const insets = overlayInsets(size, termOpen);
-  return { left: insets.left, top: 0, right: size.width - insets.right, bottom: size.height - insets.bottom - controlsRowHeight(size, termOpen) };
 }
 
 /** Lays out and poses every label for this frame; true while any is still fading or sliding. `seconds` of 0 means jump. */

@@ -146,7 +146,7 @@ export function sidesToTry({ side, shownSide }: Pick<LabelRequest, "side" | "sho
  * out until the view changes, unless it is pinned. From far out, where
  * markers are specks, ordinary stations get no label at all. With `visible`
  * given (the part of the screen nothing covers), a label also avoids sides
- * where it would be cut off.
+ * where it would be cut off, and only a pinned one is ever drawn cut off.
  */
 export function declutterLabels(requests: LabelRequest[], visible?: Box): PlacedLabel[] {
   const ranked = [...requests].sort((a, b) => b.priority - a.priority || Number(Boolean(b.shownSide)) - Number(Boolean(a.shownSide)) || a.distance - b.distance);
@@ -159,7 +159,7 @@ export function declutterLabels(requests: LabelRequest[], visible?: Box): Placed
     const inView = ({ box }: PlacedLabel) => !visible || contains(visible, box);
     const label =
       firstFree(request, (candidate) => offLabels(candidate) && offMarkers(candidate) && inView(candidate)) ??
-      (request.priority >= TITLE_PRIORITY ? firstFree(request, offLabels) : null) ??
+      (request.priority >= TITLE_PRIORITY ? firstFree(request, (candidate) => offLabels(candidate) && inView(candidate)) : null) ??
       (request.priority >= PINNED_PRIORITY ? placeLabel(request) : null);
     if (label) drawn.push(label);
   }

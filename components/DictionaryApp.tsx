@@ -9,6 +9,7 @@ import { useUiSound } from "@/hooks/useUiSound";
 import { useVisitedTerms } from "@/hooks/useVisitedTerms";
 import { useView } from "@/hooks/useView";
 import { audioUrl } from "@/lib/audio/audioManifest";
+import { layoutMode, type SheetState } from "@/lib/layout/chromeLayout";
 import { progressByTrack } from "@/lib/progress/trackProgress";
 import { createTermSearch } from "@/lib/search/termSearch";
 import type { SiteData } from "@/lib/siteData";
@@ -44,6 +45,19 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
   const { learned, toggleLearned } = useLearnedTerms(isKnownSlug);
   const { visited, markVisited } = useVisitedTerms(isKnownSlug);
   const [focusedTrackId, setFocusedTrackId] = useState<string | null>(null);
+  /** On a phone the panel is a bottom sheet: it peeks so the map stays usable, and expands for reading. */
+  const [sheet, setSheet] = useState<SheetState>("peek");
+  const [linesOpen, setLinesOpen] = useState(false);
+
+  /** On a phone the unfolded "Lines" list and an expanded sheet want the same part of the screen, so each makes way for the other. */
+  const toggleLines = useCallback(() => {
+    setLinesOpen((open) => !open);
+    setSheet("peek");
+  }, []);
+  const changeSheet = useCallback((next: SheetState) => {
+    setSheet(next);
+    if (next === "expanded" && panelIsSheet()) setLinesOpen(false);
+  }, []);
   const [threeDimensionsFailed, setThreeDimensionsFailed] = useState(false);
   const reportFallback = useCallback(() => setThreeDimensionsFailed(true), []);
   const canSwitchMap = !threeDimensionsFailed;
@@ -112,12 +126,19 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
     selectedSlug,
     learned,
     focusedTrackId,
+    sheet,
     onSelect: selectWithSound,
     onHover: hoverWithSound,
   };
 
+  const linesCard = selectedTerm ? (
+    <LinesCard learnedCount={learned.size} total={terms.length} open={linesOpen} onToggle={toggleLines}>
+      {linesList}
+    </LinesCard>
+  ) : null;
+
   return (
-    <div className="app" data-view={view} data-panel-open={Boolean(selectedTerm)}>
+    <div className="app" data-view={view} data-panel-open={Boolean(selectedTerm)} data-sheet={sheet}>
       {view === "3d" ? (
         <Subway3dView
           {...mapProps}
@@ -130,32 +151,33 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
           onToggleMuted={toggleMuted}
           onTourStop={selectTerm}
           paletteId={palette.id}
+          linesCard={linesCard}
           onFallback={reportFallback}
         />
       ) : (
-        <SubwayMapView {...mapProps} />
+        <>
+          <SubwayMapView {...mapProps} />
+          {linesCard}
+        </>
       )}
       {header}
       {selectedTerm ? (
-        <>
-          <LinesCard learnedCount={learned.size} total={terms.length}>
-            {linesList}
-          </LinesCard>
-          <TermPanel
-            key={selectedTerm.slug}
-            term={selectedTerm}
-            tracks={selectedTerm.trackIds.flatMap((id) => tracksById.get(id) ?? [])}
-            progressOf={(trackId) => progressById.get(trackId)}
-            orderedSlugs={orderedSlugs}
-            learned={learned.has(selectedTerm.slug)}
-            audioSrc={narrated.has(selectedTerm.slug) ? audioUrl(selectedTerm.slug) : null}
-            titleOf={titleOf}
-            onToggleLearned={() => toggleLearned(selectedTerm.slug)}
-            onSelect={selectWithSound}
-            onClose={closeTerm}
-            onExpand={() => play("open")}
-          />
-        </>
+        <TermPanel
+          key={selectedTerm.slug}
+          term={selectedTerm}
+          tracks={selectedTerm.trackIds.flatMap((id) => tracksById.get(id) ?? [])}
+          progressOf={(trackId) => progressById.get(trackId)}
+          orderedSlugs={orderedSlugs}
+          learned={learned.has(selectedTerm.slug)}
+          audioSrc={narrated.has(selectedTerm.slug) ? audioUrl(selectedTerm.slug) : null}
+          titleOf={titleOf}
+          sheet={sheet}
+          onSheetChange={changeSheet}
+          onToggleLearned={() => toggleLearned(selectedTerm.slug)}
+          onSelect={selectWithSound}
+          onClose={closeTerm}
+          onExpand={() => play("open")}
+        />
       ) : (
         <WelcomeCard
           termCount={terms.length}
@@ -164,10 +186,16 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs }: SiteData) {
           firstSlug={orderedSlugs[0]}
           firstTitle={titleOf(orderedSlugs[0])}
           onStart={selectWithSound}
+          sheet={sheet}
+          onSheetChange={changeSheet}
           lines={linesList}
           footer={<Footer mapView={mapView} canSwitchMap={canSwitchMap} onChangeView={setView} />}
         />
       )}
     </div>
   );
+}
+
+function panelIsSheet(): boolean {
+  return layoutMode({ width: window.innerWidth, height: window.innerHeight }) === "sheet";
 }
