@@ -88,7 +88,7 @@
   - Reset view leaves seeded `aied:visited` and `aied:learned` exactly as they were
 
   The tilt offer must read "Enable tilt". `scripts/measure-frames.mjs` counts drawn frames and draw calls, headless.
-- **Screenshots (local `out/` build, hint not dismissed):** `screenshots/constellation-v4/` has `overview-desktop`, `desktop-1024`, `overview-iphone15`, `term-peek-rag-iphone15`, `term-peek-rlhf-iphone15`, `tour-iphone15`, `tour-rag-iphone15`, `overview-se`, `term-peek-se`, `safe-area-iphone15` and `safe-area-landscape-iphone15`, made by `scripts/shot-constellation-v4.mjs`. Set `BASE` to shoot a preview.
+- **Screenshots:** `screenshots/constellation-v4/` has `overview-desktop`, `desktop-1024`, `overview-iphone15`, `term-peek-rag-iphone15`, `term-peek-rlhf-iphone15`, `tour-iphone15`, `tour-rag-iphone15`, `overview-se`, `term-peek-se`, `safe-area-iphone15` and `safe-area-landscape-iphone15`, plus aliases `desktop-overview`, `phone-overview`, `phone-term-open` (RLHF peek) and `phone-tour`. Official copies were shot from the v4 preview with `BASE=<url> node scripts/shot-constellation-v4.mjs`; hint not dismissed.
 - **Known limits:**
   - Frame rates are still only measured headless under SwiftShader, and say nothing about real phones.
   - There has been no real iPhone Safari test. The safe areas are simulated, and the visualViewport and address-bar behaviour is reasoned rather than observed. The on-screen keyboard also shrinks the visual viewport, so opening search on iOS will re-frame the map above the keyboard.
