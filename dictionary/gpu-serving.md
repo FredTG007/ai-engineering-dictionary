@@ -18,7 +18,7 @@ buildThis:
     - Infrastructure
     - Inference
   time: an afternoon
-  stretch: "Benchmark with vLLM's own benchmark tool (`vllm bench serve` in recent versions) or GuideLLM to get tokens per second, TTFT and latency at several concurrency levels."
+  stretch: "Install the matching vLLM benchmark extras and use `vllm bench serve` at several request rates. Compare output tokens per second and p95 time to first token."
 ---
 
 GPU serving is the work of hosting a model on GPUs you control and exposing it as an API to your applications. Rather than calling a provider, you choose hardware, run an inference engine that loads the weights and schedules requests, and handle scaling, monitoring, and upgrades yourself. It is how teams run [open-weight models](./open-weight-models.md), custom [fine-tuned](./fine-tuning.md) models, or workloads that cannot leave their network.

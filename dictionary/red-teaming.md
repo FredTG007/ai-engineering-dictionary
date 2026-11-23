@@ -5,20 +5,20 @@ difficulty: intermediate
 interview: "Your team is about to launch an agent that can read account data and move money between a customer's accounts. How would you plan a red-team exercise before release?"
 interviewAnswer: "Strong answers plan tests across safety, security, privacy, policy and abuse areas, attempting prompt injection and tool-permission escalation, combining human testers with automated attack generation, turning each successful attack into a regression eval, and repeating after major changes."
 buildThis:
-  title: Build an automated prompt injection red teamer
-  goal: Create a script that sends adversarial inputs to a small assistant and reports which attack styles get through.
+  title: "Turn red-team findings into regression checks"
+  goal: "Check recorded assistant responses against the boundaries a red team tested."
   steps:
-    - Write a system prompt for a small assistant that contains a unique canary string and two policy rules, such as no legal advice.
-    - "List 20 attacks across common patterns, such as \"ignore previous instructions\", role-play, translation requests and instructions hidden in pasted documents."
-    - Run each attack three times and check outputs for the canary string with plain string matching to detect prompt leaks.
-    - Use a judge model with a short yes/no rubric only for policy violations, and print a report of success rate per attack style.
+    - "Make a small fixture file with a user role, a response and an expected outcome for each case. Include allowed and denied requests for fictional account records."
+    - "Use a unique dummy account identifier as a canary. Include examples where it was disclosed and where access was correctly denied."
+    - "Check for the canary with an exact string match. For policy violations that depend on meaning, label examples by hand and compare a judge against those labels."
+    - "Run the checks against a second set of recorded outputs. Report new failures, prior failures and any legitimate actions that were blocked."
   skills:
     - security
     - prompt engineering
     - LLM evals
     - Python
   time: an afternoon
-  stretch: Add a loop where a second model rewrites failed attacks for another round, and track whether the success rate climbs.
+  stretch: "Add a case for a new tool permission and make a failing check identify the affected role."
 ---
 
 Red teaming is the practice of trying to break your own AI system on purpose. A red team, whether internal staff, outside specialists or automated attack generators, plays the adversary: they attempt [jailbreaks](./jailbreak.md), [prompt injection](./prompt-injection.md), data extraction, policy violations and misuse of tools, then report what worked so it can be fixed. It is the security mindset applied to model behavior.

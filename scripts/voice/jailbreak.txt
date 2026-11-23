@@ -1,4 +1,4 @@
-A jailbreak is an input designed to make a model break its own safety behaviour, and produce something it was trained or told to refuse. Common tricks include role-play, hypothetical framing, splitting a request into innocent pieces, and long conversations that slowly shift what seems acceptable.
+A jailbreak is an input designed to make a model break its own safety behavior, and produce something it was trained or told to refuse. Common tricks include role-play, hypothetical framing, splitting a request into innocent pieces, and long conversations that slowly shift what seems acceptable.
 
 The production symptom is usually a screenshot. Picture a customer-facing assistant coaxed, over many turns of creative writing, into detailed instructions for picking a specific brand of lock. Someone posts it publicly, logo and all. Nothing in the system prompt was wrong.
 

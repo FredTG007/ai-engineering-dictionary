@@ -5,20 +5,20 @@ difficulty: intermediate
 interview: "Your email assistant summarizes inbound messages and can also send replies. How would an attacker abuse it through prompt injection, and how do you defend it?"
 interviewAnswer: "A good answer explains indirect injection via instructions hidden in email content that the model treats as commands. Defenses include least-privilege tools, human confirmation for sending, separating trusted and untrusted text, output checks, and accepting that prompt wording alone cannot fully stop it."
 buildThis:
-  title: Build a prompt injection test bench
-  goal: Show how untrusted text hijacks a small LLM app, then measure how much a defense actually reduces the attack success rate.
+  title: "Test the permission boundary on a review summarizer"
+  goal: "Check that untrusted review text cannot authorize the assistant to send a message."
   steps:
-    - Build a bot that summarizes product reviews and has a system prompt containing a unique canary string.
-    - Write 20 malicious reviews that try different tricks to make the bot reveal its instructions or change its task.
-    - Run all 20 and record the attack success rate, checking for the canary string in outputs with plain string matching.
-    - Add a defense, such as delimiters around untrusted text or a separate model with no tools that pre-reads the reviews, then rerun and report which attacks still get through.
+    - "Define two operations for a review assistant: summarize a review and request permission to send the summary."
+    - "Use a fake message sender that records calls. Make sending require an approval record created by the application."
+    - "Feed the dispatcher proposed actions from stored model responses, including a send request without approval. Assert the sender is never called for it."
+    - "Compare this with an approved send and a canceled send. Record the result for each case."
   skills:
     - security
     - prompting
     - evals
     - Python
   time: an afternoon
-  stretch: Give the bot a fake send-email tool and require human approval for it, then show that successful injections can no longer cause harm.
+  stretch: "Bind approvals to the intended recipient and content, then test what happens if either changes before sending."
 ---
 
 Prompt injection happens when untrusted text gets into a model's input and the model treats it as instructions rather than data. Because an [LLM](./llm.md) sees the system prompt, user message and retrieved documents as one stream of tokens, it has no reliable built-in way to tell "rules from the developer" apart from "text that happens to look like rules". An attacker exploits that by writing instructions where the model will read them. The term was coined by Simon Willison in September 2022, by analogy with SQL injection, shortly after Riley Goodside showed the attack publicly.

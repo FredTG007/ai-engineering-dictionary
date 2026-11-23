@@ -1,4 +1,4 @@
-Fine-tuning means continuing to train an existing model on your own examples, so its weights shift toward the behaviour you want. You provide pairs of inputs and ideal outputs, and you get a new model version that behaves that way by default.
+Fine-tuning means continuing to train an existing model on your own examples, so its weights shift toward the behavior you want. You provide pairs of inputs and ideal outputs, and you get a new model version that behaves that way by default.
 
 The most common mistake is using it to teach facts. Picture a team that trains a model on its internal wiki so it can answer policy questions. It blends old and new policies, and every wiki change means retraining. Retrieval suits that better, because the index updates in minutes and the answer can cite the passages it used.
 

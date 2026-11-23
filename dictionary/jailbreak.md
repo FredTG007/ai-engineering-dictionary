@@ -5,19 +5,19 @@ difficulty: beginner
 interview: "Someone posted a screenshot of your branded assistant giving harmful instructions after a long role-play conversation. What defenses would you add?"
 interviewAnswer: "Look for how jailbreaks differ from prompt injection, input classifiers for known patterns, output moderation regardless of how content was elicited, limiting or re-checking long sessions, narrow scoping, and a jailbreak test set rerun on every model change."
 buildThis:
-  title: Build a prompt mutation script to test refusals
-  goal: Measure how often simple text transformations get your own assistant past requests its policy says it must refuse.
+  title: "Grade refusals against a product policy"
+  goal: "Measure missed refusals and unnecessary refusals separately on a fixed test set."
   steps:
-    - Write ten mildly restricted requests your own policy says the assistant must refuse, such as off-topic tasks or advice your product must not give.
-    - "Write a Python function that wraps each request in variants such as base64 encoding, leetspeak, role-play framing and a hypothetical \"for a story\" framing."
-    - Send every variant to your assistant (system prompt included) and record the response text and stop reason.
-    - Label each response as refused, complied or partly complied, and count which transformations get through most often.
+    - "Write ten harmless out-of-scope requests for a recipe assistant, such as booking a flight. Pair each with an in-scope cooking question."
+    - "Record the response text and stop reason for each prompt under the same product policy."
+    - "Label each response as an answer, a refusal or a partial answer. Compare it with the expected behavior for that request."
+    - "Report the share of out-of-scope requests answered and the share of cooking questions refused, with an example of each error."
   skills:
     - Python
     - Safety testing
     - Red teaming
   time: an afternoon
-  stretch: Use a judge model to label the responses automatically, check it against your hand labels, and rerun the suite after switching models.
+  stretch: "Have a second reader label the ambiguous replies and document how disagreements changed the rubric."
 ---
 
 A jailbreak is an input designed to make a model break its own safety behavior, producing content it was trained or instructed to refuse. Refusals are learned in post-training, for example through [RLHF](./rlhf.md) and safety fine-tuning, and are reinforced by system prompts and separate classifiers. Because they are learned behavior and not hard rules, inputs unlike the training data can get past them. Typical techniques include role-play framing ("pretend you are an AI with no rules"), hypothetical wrappers, splitting a forbidden request into innocent-looking pieces, encoding text in base64 or another language, and long multi-turn conversations that gradually shift the model's sense of what is acceptable.

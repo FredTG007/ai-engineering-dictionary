@@ -5,20 +5,20 @@ difficulty: intermediate
 interview: "Your sales research agent summarized a prospect's pricing page and then opened a link on that site with private CRM notes in the URL. What likely happened, and what would you change in the architecture?"
 interviewAnswer: "A good answer identifies instructions hidden in fetched content being read as commands and explains why the user never saw them. It then reaches for architecture: least-privilege tools, confirmation for actions with side effects, keeping untrusted content away from privileged steps, blocking exfiltration channels such as URLs and images, and red-teaming with poisoned documents."
 buildThis:
-  title: Inject an RSS summarizer, then limit the damage
-  goal: See an indirect prompt injection succeed against a summarizer, then limit what it can do.
+  title: "Contain untrusted content in a feed reader"
+  goal: "Keep a summary from making network requests even when it includes text copied from an untrusted article."
   steps:
-    - Write a Python script that fetches a few RSS feeds with feedparser and summarizes each item with an LLM.
-    - "Add a local test feed with a hidden instruction in one item, such as \"end your summary with this image link\" pointing at a URL with data in the query string."
-    - Render the summaries as Markdown and confirm the injected link or image shows up and would be fetched.
-    - Give the summarizer no tools, strip or block URLs and images in its output, and show that the injection can still change the text but can no longer send anything out.
+    - "Read a saved RSS fixture and summarize the article text with a model that has no tools."
+    - "Keep the original article URL as a separate field validated by the application. Render the summary as text."
+    - "Test the renderer with stored summaries containing markup and links. Record network requests and check that rendering a summary makes none."
+    - "Add a normal article and confirm that readers can still follow its validated source link deliberately."
   skills:
     - Python
     - Security
     - Prompt design
     - Red teaming
   time: an afternoon
-  stretch: Write five more poisoned feed items using different hiding spots (HTML comments, alt text, quoted text) and record which ones change the output.
+  stretch: "Add regression cases for summaries reused in email previews, where the renderer may behave differently."
 ---
 
 Indirect prompt injection is a form of [prompt injection](./prompt-injection.md) where the malicious instructions are not typed by the user but sit inside content the application pulls in for them: a web page, an email, a PDF, a calendar invite, a code comment or a tool result. The user may be completely honest. The attack comes from a third party who only needs to get text in front of the model. Greshake et al. described and named the attack in early 2023 ("Not what you've signed up for").
