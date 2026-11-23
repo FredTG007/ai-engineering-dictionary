@@ -1,14 +1,26 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { SHARE_IMAGE, SITE_AUTHOR, SITE_DESCRIPTION, SITE_NAME, X_HANDLE, siteUrl } from "@/lib/seo/siteMeta";
 import { DEFAULT_PALETTE_ID, paletteBootScript } from "@/lib/theme/palettes";
-import { bodyFont, displayFont } from "./fonts";
+import { preloadFonts } from "./fonts";
 import "./globals.css";
 
+const homeTitle = `${SITE_NAME}, by ${SITE_AUTHOR}`;
+const shareImage = { url: SHARE_IMAGE.path, width: SHARE_IMAGE.width, height: SHARE_IMAGE.height, alt: `${SITE_NAME}: a subway map of AI engineering terms` };
+
 export const metadata: Metadata = {
-  title: "The AI Engineering Dictionary — by Fred Osei-Adu",
-  description:
-    "A plain-language subway map of AI engineering terms: RAG, evals, agents, guardrails, serving and more, with learning tracks and interview questions.",
-  authors: [{ name: "Fred Osei-Adu" }],
+  metadataBase: siteUrl(process.env),
+  title: homeTitle,
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  authors: [{ name: SITE_AUTHOR }],
+  alternates: { canonical: "/" },
+  openGraph: { type: "website", siteName: SITE_NAME, title: homeTitle, description: SITE_DESCRIPTION, url: "/", images: [shareImage], locale: "en_US" },
+  twitter: { card: "summary_large_image", creator: X_HANDLE, title: homeTitle, description: SITE_DESCRIPTION, images: [shareImage] },
+  icons: {
+    icon: [{ url: "/favicon.ico", sizes: "any" }, { url: "/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
 };
 
 export const viewport: Viewport = {
@@ -21,8 +33,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-palette={DEFAULT_PALETTE_ID} className={`${displayFont.variable} ${bodyFont.variable}`} suppressHydrationWarning>
+    <html lang="en" data-palette={DEFAULT_PALETTE_ID} suppressHydrationWarning>
       <head>
+        {preloadFonts.map((href) => <link key={href} rel="preload" as="font" type="font/woff2" href={href} crossOrigin="anonymous" />)}
         <script dangerouslySetInnerHTML={{ __html: paletteBootScript() }} />
       </head>
       <body>{children}</body>
