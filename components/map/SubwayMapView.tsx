@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useElementSize } from "@/hooks/useElementSize";
 import { usePanZoom } from "@/hooks/usePanZoom";
-import { minFitScale, overlayInsets, type SheetState } from "@/lib/layout/chromeLayout";
+import { layoutMode, minFitScale, overlayInsets, type SheetState } from "@/lib/layout/chromeLayout";
 import type { MapStation, SubwayMap } from "@/lib/map/types";
 import { centreOn, fitContent, type Size, type Viewport } from "@/lib/map/viewport";
 import { PaperGrid } from "./PaperGrid";
@@ -53,8 +53,17 @@ export function SubwayMapView({
 
   const termOpen = selectedSlug !== null;
   const fitView = useCallback(
-    (view: Size) => fitContent({ width: map.width, height: map.height }, view, overlayInsets(view, { termOpen, sheet, hintRise: null }), minFitScale(view)),
-    [map.width, map.height, termOpen, sheet],
+    (view: Size) => {
+      const insets = overlayInsets(view, { termOpen, sheet, hintRise: null });
+      const fit = fitContent(map, view, insets, minFitScale(view));
+      const start = stationsBySlug.get(startSlug);
+      if (layoutMode(view) === "sheet" && start) {
+        // The left end of the first line sits far below the map's global top edge.
+        fit.y = insets.top + 30 - start.position.y * fit.scale;
+      }
+      return fit;
+    },
+    [map, termOpen, sheet, stationsBySlug, startSlug],
   );
 
   useViewportFollowsSelection(size, selectedStation, viewport.scale, sheet, fitView, setViewport, flyTo);
@@ -66,7 +75,7 @@ export function SubwayMapView({
 
   return (
     <div className="map">
-      <svg ref={svgRef} className="map__surface" role="application" aria-label="Subway map of AI engineering terms" {...handlers}>
+      <svg ref={svgRef} className="map__surface" role="group" aria-label="Subway map of AI engineering terms" {...handlers}>
         <g transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.scale})`}>
           <PaperGrid width={map.width} height={map.height} />
           {startStation && <StartHereNote station={startStation.position} />}
@@ -77,6 +86,7 @@ export function SubwayMapView({
             <Station
               key={station.slug}
               station={station}
+              hitRadius={22 / viewport.scale}
               colour={colourOf(station.trackIds[0])}
               selected={station.slug === selectedSlug}
               learned={learned.has(station.slug)}

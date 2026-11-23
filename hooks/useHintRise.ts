@@ -14,7 +14,7 @@ const HINT_SELECTOR = ".move-hint";
  * comes back to.
  */
 export function useHintRise(dock: RefObject<HTMLElement | null>, showing: boolean): number | null {
-  const [rise, setRise] = useState(UNMEASURED_HINT_RISE);
+  const [rise, setRise] = useState<number | null>(UNMEASURED_HINT_RISE);
 
   useLayoutEffect(() => {
     const element = dock.current;
@@ -22,8 +22,7 @@ export function useHintRise(dock: RefObject<HTMLElement | null>, showing: boolea
     const measure = () => {
       const hint = element.querySelector(HINT_SELECTOR);
       const box = hint?.getBoundingClientRect();
-      if (!box || box.height === 0) return;
-      setRise(Math.round(hintRise(box, element.getBoundingClientRect())));
+      setRise(box && box.height > 0 ? Math.round(hintRise(box, element.getBoundingClientRect())) : null);
     };
     measure();
     const observer = new ResizeObserver(measure);

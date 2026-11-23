@@ -3,18 +3,19 @@
  * Reads GEMINI_API_KEY from the environment; never prints it.
  */
 import { createServer } from "node:http";
+import { askEnabled } from "../lib/ask/askAvailability";
 import { handleAskRequest } from "../lib/ask/handler";
 
 const port = Number(process.env.ASK_PORT ?? 8787);
 const apiKey = process.env.GEMINI_API_KEY || (process.env.GEMINI_API_KEY_HEX ? Buffer.from(process.env.GEMINI_API_KEY_HEX, "hex").toString("utf8") : "");
-if (!apiKey) {
+if (askEnabled(process.env) && !apiKey) {
   console.error("GEMINI_API_KEY is not set");
   process.exit(1);
 }
 const signingSecret = process.env.ASK_SIGNING_SECRET || apiKey;
 
 createServer(async (req, res) => {
-  if (!req.url?.startsWith("/api/ask")) {
+  if (!askEnabled(process.env) || !/^\/api\/ask\/?$/.test(req.url ?? "")) {
     res.writeHead(404).end("not found");
     return;
   }
@@ -23,7 +24,7 @@ createServer(async (req, res) => {
     { method: req.method, headers: req.headers, body },
     { apiKey, signingSecret },
   );
-  const headers = { "content-type": "application/json", ...(result.headers ?? {}) };
+  const headers = { "content-type": "application/json", ...result.headers };
   res.writeHead(result.status, headers);
   res.end(JSON.stringify(result.body));
 }).listen(port, () => {

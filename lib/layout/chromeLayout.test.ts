@@ -64,15 +64,15 @@ test("the welcome sheet and a term's sheet peek at the same height, so opening a
   assert.deepEqual(overlayInsets(IPHONE_15, WELCOME), overlayInsets(IPHONE_15, PEEK));
 });
 
-test("an expanded sheet is taller than a peek on every phone and still leaves a strip of sky", () => {
+test("an expanded sheet is taller than a peek on every phone and fills the space below the controls", () => {
   for (const phone of PHONES) {
     assert.ok(sheetHeight(phone, "expanded") > sheetHeight(phone, "peek") + 150);
-    assert.ok(freeHeight(phone, EXPANDED) >= 56);
+    assert.equal(freeHeight(phone, EXPANDED), 0);
   }
 });
 
 test("an expanded sheet never stands lower than a peek, even on a very short screen", () => {
-  assert.equal(sheetHeight({ width: 300, height: 380 }, "expanded"), SHEET_PEEK_HEIGHT);
+  assert.equal(sheetHeight({ width: 300, height: 330 }, "expanded"), SHEET_PEEK_HEIGHT);
 });
 
 test("the camera's distance is worked out for a peeking sheet whatever the sheet is doing", () => {

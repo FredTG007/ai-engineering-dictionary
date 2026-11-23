@@ -8,6 +8,7 @@ const INTERCHANGE_RADIUS = STATION_RADIUS + 2.5;
 
 interface StationProps {
   station: MapStation;
+  hitRadius: number;
   colour: string;
   selected: boolean;
   learned: boolean;
@@ -16,7 +17,7 @@ interface StationProps {
   onHover: (slug: string | null) => void;
 }
 
-export const Station = memo(function Station({ station, colour, selected, learned, dimmed, onActivate, onHover }: StationProps) {
+export const Station = memo(function Station({ station, hitRadius, colour, selected, learned, dimmed, onActivate, onHover }: StationProps) {
   const { slug, label, position } = station;
   const interchange = station.trackIds.length > 1;
   const anchor = labelAnchor(position, station.labelSide);
@@ -44,7 +45,7 @@ export const Station = memo(function Station({ station, colour, selected, learne
       onPointerEnter={() => onHover(slug)}
       onPointerLeave={() => onHover(null)}
     >
-      <circle className="station__hit" cx={position.x} cy={position.y} r={STATION_RADIUS * 2.4} />
+      <circle className="station__hit" cx={position.x} cy={position.y} r={Math.max(hitRadius, STATION_RADIUS)} />
       {selected && (
         <path className="station__circled" d={roughEllipse(position, INTERCHANGE_RADIUS + 9, INTERCHANGE_RADIUS + 7, seedFrom(slug))} />
       )}

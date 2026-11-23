@@ -33,8 +33,8 @@ const SHOTS = {
   "term-desktop": { screen: "desktop-1280", query: "?term=rag", storage: PROGRESS },
   "overview-iphone15": { screen: "iphone15", storage: PROGRESS },
   "term-peek-iphone15": { screen: "iphone15", query: "?term=rag", storage: PROGRESS },
-  "term-expanded-iphone15": { screen: "iphone15", query: "?term=rag", storage: PROGRESS, then: expandSheet },
-  "tour-iphone15": { screen: "iphone15", storage: { ...SEEN_INTRO, ...SOUND_ON }, then: runTour("RAG") },
+  "term-expanded-iphone15": { screen: "iphone15", query: "?term=rag", storage: PROGRESS, action: expandSheet },
+  "tour-iphone15": { screen: "iphone15", storage: { ...SEEN_INTRO, ...SOUND_ON }, action: runTour("RAG") },
   "overview-se": { screen: "se", storage: PROGRESS },
   "term-peek-se": { screen: "se", query: "?term=rag", storage: PROGRESS },
   "overview-pixel7": { screen: "pixel7", storage: PROGRESS },
@@ -44,10 +44,10 @@ const SHOTS = {
 };
 
 async function shoot(browser, base, name) {
-  const { screen, query, storage, then } = SHOTS[name];
+  const { screen, query, storage, action } = SHOTS[name];
   const { page, context, problems } = await openApp(browser, base, screen, { query, storage, deviceScaleFactor: 2 });
   await page.waitForTimeout(SETTLE_MS);
-  if (then) await then(page);
+  if (action) await action(page);
   await page.screenshot({ path: join(OUT, `${name}.png`) });
   await context.close();
   return problems.map((problem) => `${name}: ${problem}`);

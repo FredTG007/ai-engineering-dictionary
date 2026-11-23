@@ -5,6 +5,7 @@ import { ReducedMotion } from "./ReducedMotion";
 
 const MILLISECONDS = 1000;
 /** Display frames do not land exactly on the clock; a frame this early still counts as due. */
+const IDLE_MS = 30_000;
 const EARLY_MILLISECONDS = 2;
 /** The sky's time moves on before anything reads it. */
 const CLOCK_FRAME_PRIORITY = -3;
@@ -29,14 +30,32 @@ export function useSkyClock(fps: number): SkyClock {
     if (still) return;
     let request = 0;
     let lastAsked = 0;
+    let activeUntil = 0;
     const tick = (now: number) => {
+      request = 0;
+      if (document.hidden || now >= activeUntil) return;
+      if (now - lastAsked >= MILLISECONDS / fps - EARLY_MILLISECONDS) {
+        lastAsked = now;
+        invalidate();
+      }
       request = requestAnimationFrame(tick);
-      if (document.hidden || now - lastAsked < MILLISECONDS / fps - EARLY_MILLISECONDS) return;
-      lastAsked = now;
-      invalidate();
     };
-    request = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(request);
+    const wake = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(request);
+        request = 0;
+        return;
+      }
+      activeUntil = performance.now() + IDLE_MS;
+      if (!request) request = requestAnimationFrame(tick);
+    };
+    const events = ["pointerdown", "pointermove", "wheel", "keydown", "visibilitychange"];
+    for (const event of events) document.addEventListener(event, wake, { passive: true });
+    wake();
+    return () => {
+      cancelAnimationFrame(request);
+      for (const event of events) document.removeEventListener(event, wake);
+    };
   }, [still, fps, invalidate]);
 
   useFrame((_, delta) => {

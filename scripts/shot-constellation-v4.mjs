@@ -30,8 +30,8 @@ const SHOTS = {
   "overview-iphone15": { screen: "iphone15", storage: PROGRESS },
   "term-peek-rag-iphone15": { screen: "iphone15", query: "?term=rag", storage: PROGRESS },
   "term-peek-rlhf-iphone15": { screen: "iphone15", query: "?term=rlhf", storage: PROGRESS },
-  "tour-iphone15": { screen: "iphone15", storage: { ...SEEN_INTRO, ...SOUND_ON }, then: runTour("Foundations", "llm") },
-  "tour-rag-iphone15": { screen: "iphone15", storage: { ...SEEN_INTRO, ...SOUND_ON }, then: runTour("RAG", "context-window") },
+  "tour-iphone15": { screen: "iphone15", storage: { ...SEEN_INTRO, ...SOUND_ON }, action: runTour("Foundations", "llm") },
+  "tour-rag-iphone15": { screen: "iphone15", storage: { ...SEEN_INTRO, ...SOUND_ON }, action: runTour("RAG", "context-window") },
   "overview-se": { screen: "se", storage: PROGRESS },
   "term-peek-se": { screen: "se", query: "?term=rlhf", storage: PROGRESS },
   "safe-area-iphone15": { screen: "iphone15", query: "?term=dpo", storage: PROGRESS, safeArea: IPHONE_PORTRAIT_INSETS },
@@ -39,10 +39,10 @@ const SHOTS = {
 };
 
 async function shoot(browser, base, name) {
-  const { screen, query, storage, safeArea, then } = SHOTS[name];
+  const { screen, query, storage, safeArea, action } = SHOTS[name];
   const { page, context, problems } = await openApp(browser, base, screen, { query, storage, safeArea, deviceScaleFactor: 2 });
   await page.waitForTimeout(SETTLE_MS);
-  if (then) await then(page);
+  if (action) await action(page);
   await page.screenshot({ path: join(OUT, `${name}.png`) });
   await context.close();
   return problems.map((problem) => `${name}: ${problem}`);

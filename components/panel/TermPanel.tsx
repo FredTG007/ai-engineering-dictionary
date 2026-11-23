@@ -49,7 +49,7 @@ export function TermPanel(props: TermPanelProps) {
 
   /** Opening a term (from search, a station or a link) moves focus to its title, so keyboard and screen-reader users land on what they chose. */
   useEffect(() => {
-    if (document.activeElement === document.body || document.activeElement?.closest(".search, .panel, .station, .station-list")) {
+    if (!document.activeElement?.closest(".tour-bar")) {
       headingRef.current?.focus({ preventScroll: true });
     }
   }, []);

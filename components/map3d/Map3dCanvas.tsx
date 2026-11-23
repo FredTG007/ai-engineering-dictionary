@@ -1,7 +1,7 @@
 "use client";
 
 import { Canvas, useThree } from "@react-three/fiber";
-import { Suspense, memo, useCallback, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { ZoomControls } from "@/components/map/ZoomControls";
 import { useDeviceTilt } from "@/hooks/useDeviceTilt";
 import { useHintRise } from "@/hooks/useHintRise";
@@ -99,9 +99,12 @@ export function Map3dCanvas(props: Map3dCanvasProps) {
   const [firstVisit] = useState(takeFirstVisit);
   const rig = useRef<CameraRigHandle>(null);
   const { tour, start, play, pause, next, prev, exit, land } = useTour({ narrated: narratedSlugs, muted, onArrive: onTourStop });
-  const moveHint = useMoveHint();
+  const { showing, dismiss } = useMoveHint();
+  useEffect(() => {
+    if (state.selectedSlug && showing) dismiss();
+  }, [state.selectedSlug, showing, dismiss]);
   /** A running tour has the map to itself, so the hint waits for it to end. */
-  const hintShowing = moveHint.showing && tour === null;
+  const hintShowing = showing && !state.selectedSlug && tour === null;
   const dock = useRef<HTMLDivElement>(null);
   const hintRise = useHintRise(dock, hintShowing);
 
@@ -128,7 +131,7 @@ export function Map3dCanvas(props: Map3dCanvasProps) {
         frameloop="demand"
         flat
         dpr={[PIXEL_RATIO_FLOOR, pixelRatioCap]}
-        gl={{ antialias: quality.antialias, alpha: true, powerPreference: "high-performance" }}
+        gl={{ antialias: quality.antialias, alpha: true, powerPreference: "default" }}
         camera={{ fov: CAMERA_FOV, near: 0.5, far: 600 }}
       >
         <ReducedMotion.Provider value={reducedMotion}>
@@ -159,7 +162,7 @@ export function Map3dCanvas(props: Map3dCanvasProps) {
           </div>
           {linesCard}
         </div>
-        {hintShowing && <MoveHint onDismiss={moveHint.dismiss} />}
+        {hintShowing && <MoveHint onDismiss={dismiss} />}
       </div>
       <div className="map3d__view-controls">
         {tilt.access === "ask" && <TiltOffer place="controls" onRequest={tilt.request} />}

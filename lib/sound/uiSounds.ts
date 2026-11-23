@@ -26,6 +26,7 @@ function audioContext(): AudioContext {
 /** Plays a short synthesized blip; tones in a sound play one after another. */
 export function playUiSound(sound: UiSound): void {
   const ctx = audioContext();
+  if (ctx.state === "suspended") void ctx.resume().catch(() => {});
   let startAt = ctx.currentTime;
   for (const tone of TONES[sound]) {
     scheduleTone(ctx, tone, startAt);

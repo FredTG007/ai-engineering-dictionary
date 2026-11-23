@@ -13,7 +13,7 @@ export const NARROW_VIEW_MIN_LABEL_PIXELS = 12;
 /** Views narrower than this are phones held upright. */
 export const NARROW_VIEW_WIDTH = 600;
 /** Breathing room kept between two labels, in pixels. */
-const LABEL_SPACING = 1;
+const LABEL_SPACING = 4;
 /** Height a line of label text claims, at the 2D map's font size; tighter than the 2D map's line height so rows can pack. */
 const LABEL_ROW_HEIGHT = 15;
 /** Share of a marker's radius that labels of other stations must stay off. */

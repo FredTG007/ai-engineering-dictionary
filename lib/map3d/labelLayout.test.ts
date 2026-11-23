@@ -69,7 +69,8 @@ test("a label whose side is taken moves to the nearest free side instead of vani
   const drawn = declutterLabels([request("plain"), request("selected", { priority: 5, distance: 50 })]);
   assert.deepEqual(ids(drawn), ["selected", "plain"]);
   assert.equal(drawn[0].side, "e");
-  assert.equal(drawn[1].side, "se");
+  assert.equal(drawn[1].side, "s");
+  assert.ok(drawn[0].box.bottom <= drawn[1].box.top);
 });
 
 test("sides are tried nearest first, the opposite side last, starting from where the label is now", () => {
@@ -139,7 +140,7 @@ test("among equals the label nearer the camera gets its preferred side", () => {
 test("a measured width replaces the generous estimate, so labels pack tighter", () => {
   const estimated = placeLabel(request("a"));
   const measured = placeLabel(request("a", { widthEms: 3 }));
-  assert.equal(measured.box.right - measured.box.left, 3 * 14 + 2);
+  assert.equal(measured.box.right - measured.box.left, 3 * 14 + 8);
   assert.ok(measured.box.right < estimated.box.right);
 });
 

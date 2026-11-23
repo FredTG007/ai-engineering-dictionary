@@ -3,7 +3,7 @@
 import { useNarration, type NarrationStatus } from "@/hooks/useNarration";
 
 const LABELS: Record<NarrationStatus, string> = {
-  idle: "Listen · 1 min",
+  idle: "Listen · ~1 min",
   loading: "Loading…",
   playing: "Pause",
   unavailable: "Audio unavailable",
@@ -30,7 +30,7 @@ function NarrationButton({ src }: { src: string }) {
       aria-pressed={status === "playing"}
       disabled={status === "unavailable"}
       onClick={toggle}
-      title="A spoken summary of this entry, under a minute"
+      title="A spoken summary of this entry, about a minute"
     >
       <SpeakerIcon /> {LABELS[status]}
     </button>

@@ -62,7 +62,7 @@ export async function startServer() {
 }
 
 export function launchBrowser() {
-  return chromium.launch({ args: SOFTWARE_WEBGL });
+  return chromium.launch({ executablePath: process.env.CHROME_PATH, args: SOFTWARE_WEBGL });
 }
 
 /**
@@ -104,7 +104,9 @@ export async function openApp(browser, base, screenName, { query = "", storage =
     problems.push(`${message.type()}: ${message.text()}`);
   });
   page.on("request", (request) => requests.push(new URL(request.url()).pathname));
-  await page.goto(`${base}/${query}`);
+  const url = new URL(query || "/", base);
+  url.searchParams.set("view", "3d");
+  await page.goto(url.href);
   await page.waitForSelector(".map3d__canvas canvas", { timeout: 30000 });
   return { page, context, problems, requests };
 }
@@ -116,9 +118,10 @@ export async function startTour(page, name) {
 }
 
 export function termInAddress(page) {
-  return new URL(page.url()).searchParams.get("term");
+  const url = new URL(page.url());
+  return /^\/term\/([^/]+)/.exec(url.pathname)?.[1] ?? url.searchParams.get("term");
 }
 
 export function waitForTerm(page, slug, timeout = 60000) {
-  return page.waitForFunction((wanted) => new URL(location.href).searchParams.get("term") === wanted, slug, { timeout });
+  return page.waitForFunction((wanted) => (location.pathname === `/term/${wanted}/` || new URL(location.href).searchParams.get("term") === wanted), slug, { timeout });
 }

@@ -62,8 +62,10 @@ const SHEET_DOCK_GAP = 8;
 const SHEET_BOTTOM_ROW_HEIGHT = SHEET_DOCK_GAP + TAP + 6;
 /** A peek holds a title of up to two lines, a two-line blurb, Read more and Listen. */
 export const SHEET_PEEK_HEIGHT = 192;
-/** Sky left showing between the band and the button row while the sheet is expanded. */
-const SHEET_EXPANDED_SKY = 56;
+/** Short phones give the tour row to the reader when the sheet is open. */
+function dockHeight(view: Size, sheet: SheetState): number {
+  return sheet === "expanded" && view.height < 600 ? 0 : SHEET_BOTTOM_ROW_HEIGHT;
+}
 
 /**
  * Below these the 2D map's labels are too small to read. A wide screen fits
@@ -85,10 +87,10 @@ export function layoutMode({ width, height }: Size): LayoutMode {
   return height >= width ? "sheet" : "side";
 }
 
-/** Pure: how tall the bottom sheet stands in each of its states. Expanded, it stops short of the header, the band and the button row, with a strip of sky between. */
+/** Pure: how tall the bottom sheet stands in each of its states. Expanded, it stops short of the header, the band and the button row, with no unused strip. */
 export function sheetHeight(view: Size, sheet: SheetState): number {
   if (sheet === "peek") return SHEET_PEEK_HEIGHT;
-  const chromeAbove = SHEET_HEADER_HEIGHT + SHEET_BAND_HEIGHT + SHEET_EXPANDED_SKY + SHEET_BOTTOM_ROW_HEIGHT;
+  const chromeAbove = SHEET_HEADER_HEIGHT + SHEET_BAND_HEIGHT + dockHeight(view, sheet);
   return Math.max(SHEET_PEEK_HEIGHT, view.height - chromeAbove);
 }
 
@@ -104,13 +106,13 @@ export function overlayInsets(view: Size, chrome: Chrome): Insets {
     case "side":
       return { top: SIDE_HEADER_HEIGHT, right: sidePanelWidth(view) + 3 * COMPACT_GAP + TAP, bottom: Math.max(SIDE_BOTTOM_ROW_HEIGHT, hintFoot(COMPACT_GAP, chrome.hintRise)), left: 0 };
     case "sheet":
-      return { top: SHEET_HEADER_HEIGHT + SHEET_BAND_HEIGHT, right: 0, bottom: sheetHeight(view, chrome.sheet) + sheetFoot(chrome), left: 0 };
+      return { top: SHEET_HEADER_HEIGHT + SHEET_BAND_HEIGHT, right: 0, bottom: sheetHeight(view, chrome.sheet) + sheetFoot(view, chrome), left: 0 };
   }
 }
 
 /**
  * Pure: the insets the camera's distance is worked out from. An expanded
- * sheet leaves only a strip of sky, and fitting the whole map into a strip
+ * sheet covers the sky, and fitting the whole map into that space
  * would shrink it to nothing, so the map keeps the size it has over a
  * peeking sheet and only slides up to stay in view.
  */
@@ -141,8 +143,8 @@ function wideFoot({ termOpen, hintRise: rise }: Chrome): number {
 }
 
 /** Over a sheet the hint stacks above the button row; an expanded sheet leaves no room for it, so it steps aside until the sheet folds. */
-function sheetFoot({ sheet, hintRise: rise }: Chrome): number {
-  return Math.max(SHEET_BOTTOM_ROW_HEIGHT, sheet === "peek" ? hintFoot(SHEET_DOCK_GAP, rise) : 0);
+function sheetFoot(view: Size, { sheet, hintRise: rise }: Chrome): number {
+  return Math.max(dockHeight(view, sheet), sheet === "peek" ? hintFoot(SHEET_DOCK_GAP, rise) : 0);
 }
 
 /** The strip along the foot of the map up to just above the hint's top, given the gap under the dock; nothing once the hint has gone. */

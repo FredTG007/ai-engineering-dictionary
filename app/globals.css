@@ -1,3 +1,7 @@
+@font-face { font-family: "Fraunces"; font-style: italic; font-weight: 400 700; font-display: swap; src: url("/fonts/Fraunces-italic-latin.woff2") format("woff2"); }
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/fonts/Fraunces-normal-latin.woff2") format("woff2"); }
+@font-face { font-family: "SourceSerif4"; font-style: italic; font-weight: 200 900; font-display: swap; src: url("/fonts/SourceSerif4-italic-latin.woff2") format("woff2"); }
+@font-face { font-family: "SourceSerif4"; font-style: normal; font-weight: 200 900; font-display: swap; src: url("/fonts/SourceSerif4-normal-latin.woff2") format("woff2"); }
 /* ==========================================================================
    The AI Engineering Dictionary — printed field-notebook theme
    ========================================================================== */
@@ -8,7 +12,7 @@
   --page-raised: #fbf7ec;
   --ink: #2a2620;
   --ink-soft: #6c6457;
-  --pencil: #8b8173;
+  --pencil: #6f665a; /* 4.9:1 on the page; was #8b8173 (3.3:1) */
   --rule: rgba(64, 108, 170, 0.16);
   --margin-line: rgba(200, 64, 42, 0.38);
   --accent: #24508f;
@@ -23,8 +27,8 @@
   --page: #e3cfa9;
   --page-raised: #ecdcbc;
   --ink: #33241a;
-  --ink-soft: #6e5640;
-  --pencil: #8a6f53;
+  --ink-soft: #5f4a36; /* 5.5:1 on kraft */
+  --pencil: #654e39; /* 5.1:1 on kraft */
   --rule: rgba(90, 60, 30, 0.14);
   --margin-line: rgba(160, 50, 30, 0.4);
   --accent: #6b2f12;
@@ -40,7 +44,7 @@
   --page-raised: #232836;
   --ink: #e9e2cf;
   --ink-soft: #a9a290;
-  --pencil: #8d8778;
+  --pencil: #9a9483;
   --rule: rgba(150, 180, 230, 0.08);
   --margin-line: rgba(230, 110, 90, 0.35);
   --accent: #9cc0f5;
@@ -52,8 +56,8 @@
 }
 
 :root {
-  --serif-display: var(--font-display), "Iowan Old Style", Georgia, serif;
-  --serif-body: var(--font-body), "Iowan Old Style", Georgia, serif;
+  --serif-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --serif-body: "SourceSerif4", "Iowan Old Style", Georgia, serif;
   --panel-width: 416px;
   --panel-top: calc(var(--edge-gap) + 74px);
   --edge-gap: 18px;
@@ -1134,29 +1138,26 @@ kbd {
 /* ---------- Upright phones: the panel is a bottom sheet that peeks or expands ---------- */
 
 @media (max-width: 860px) and (orientation: portrait) {
-  /* Keep these heights in step with lib/layout/chromeLayout.ts. Expanded, the sheet stops 272px from the top: header, band, a strip of sky and the button row. */
+  /* The grid keeps search on a full row, even on a 320px screen. */
   .app { --sheet-height: 192px; --band-top: calc(var(--edge-gap) + 2 * var(--tap) + 12px); }
-  .app[data-sheet="expanded"] { --sheet-height: max(192px, calc(100% - 272px)); }
-
-  /* Two rows: the title with the sound button, then search, views and paper. */
+  .app[data-sheet="expanded"] { --sheet-height: max(192px, calc(100% - 216px)); }
   .header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto var(--tap);
+    grid-template-columns: minmax(0, 1fr) auto var(--tap) var(--tap);
     grid-template-rows: var(--tap) var(--tap);
     gap: 6px;
     align-items: center;
   }
   .header__tools { display: contents; }
-  .brand { grid-area: 1 / 1 / 2 / 3; }
-  .sound-toggle { grid-area: 1 / 3; }
-  .search { grid-area: 2 / 1; position: static; width: auto; min-width: 0; }
-  .view-toggles { grid-area: 2 / 2; }
-  .palette-cycle { grid-area: 2 / 3; }
-  /* Results hang from the whole header, not from the narrow field. */
-  .search__results,
-  .search__empty { left: 0; right: 0; }
-  .search__empty { padding: 8px 10px; background: var(--page-raised); border-radius: var(--radius); }
-
+  .brand { grid-area: 1 / 1; }
+  .brand__title { font-size: clamp(.85rem, 4vw, 1.2rem); line-height: 1.05; }
+  .brand__underline { display: none; }
+  .view-toggles { grid-area: 1 / 2; gap: 2px; }
+  .view-toggle { padding-inline: 6px; font-size: .9rem; }
+  .palette-cycle { grid-area: 1 / 3; }
+  .sound-toggle { grid-area: 1 / 4; }
+  .search { grid-area: 2 / 1 / 3 / -1; width: 100%; min-width: 0; }
+  .search__dropdown { min-width: 0; }
   /* The band under the header: the folded "Lines" tab on the left, tilt and zoom on the right. */
   .lines-card,
   .map3d__corner .lines-card {
@@ -1182,7 +1183,11 @@ kbd {
     border-radius: var(--radius);
     box-shadow: var(--shadow);
   }
-  .zoom-controls { display: none; }
+  .map > .zoom-controls {
+    top: var(--band-top); bottom: auto; right: var(--edge-gap); flex-direction: row;
+  }
+  .map > .zoom-controls .zoom-controls__fit { display: none; }
+  .map > .zoom-controls .ink-button--label { width: var(--tap); white-space: normal; line-height: 1; padding: 0 2px; }
   .map3d__view-controls {
     top: var(--band-top);
     right: var(--edge-gap);
@@ -1439,26 +1444,29 @@ kbd {
   max-height: 220px;
   overflow: auto;
 }
-.view-toggle {
-  display: inline-flex;
-  gap: 0;
-  border: 1.2px solid color-mix(in srgb, var(--ink) 45%, transparent);
-  border-radius: 14px;
-  overflow: hidden;
-  padding: 0;
-  background: none;
-}
-.view-toggle__btn {
-  padding: 4px 10px;
-  background: none;
-  border: none;
-  color: var(--ink);
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.92rem;
-}
-.view-toggle__btn[aria-pressed="true"] { background: var(--highlight); }
 @media (max-width: 720px) {
   .ask-view { margin-top: 12px; padding: 0 12px 28px; }
   .ask-view__card { padding: 16px; }
+}
+
+.skip-link { position: fixed; top: var(--safe-top); left: var(--safe-left); z-index: 100; transform: translateY(-150%); background: var(--page-raised); padding: 12px; }
+.skip-link:focus { transform: none; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.share-actions { display: flex; gap: 16px; margin: 6px 0; }
+.share-actions__btn { display: inline-flex; align-items: center; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
+.not-found { max-width: 36rem; margin: 10vh auto; padding: 20px; }
+.missing-term { overflow-wrap: anywhere; }
+.missing-term__title { font-size: 1.2rem; margin-bottom: 0; }
+@media (pointer: coarse), (max-width: 860px) {
+  .app button, .app select, .share-actions__btn, .search__hit { min-height: 44px; min-width: 44px; }
+}
+@media (max-width: 360px) {
+  .map3d__tours { gap: 5px; }
+  .map3d__tilt { padding-inline: 5px; }
+  .map3d__tilt-glyph { display: none; }
+  .tour-bar__start { padding-inline: 6px; }
+}
+@media (max-width: 860px) and (orientation: portrait) and (max-height: 599px) {
+  .app[data-sheet="expanded"] { --sheet-height: max(192px, calc(100% - 158px)); }
+  .app[data-sheet="expanded"] .map3d__tours, .move-hint { display: none; }
 }

@@ -97,12 +97,17 @@ function SceneLoading() {
 }
 
 function FlatMapFallback(mapProps: SubwayMapViewProps) {
+  const [showNote, setShowNote] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowNote(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, []);
   return (
     <>
       <SubwayMapView {...mapProps} />
-      <p className="map-note" role="status">
+      {showNote && <p className="map-note" role="status">
         <span className="map-note__text">3D isn’t available on this device — showing the 2D map</span>
-      </p>
+      </p>}
     </>
   );
 }

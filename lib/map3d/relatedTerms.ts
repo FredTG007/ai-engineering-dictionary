@@ -59,7 +59,7 @@ const ORBIT_DIP = -0.3;
 export function orbitPositions(centre: Vec3, homes: readonly Vec3[]): Vec3[] {
   const bearings = homes.map((home) => Math.atan2(home.z - centre.z, home.x - centre.x));
   const byBearing = homes.map((_, index) => index).sort((a, b) => bearings[a] - bearings[b]);
-  const places: Vec3[] = new Array(homes.length);
+  const places: Vec3[] = [];
   byBearing.forEach((homeIndex, slot) => {
     const bearing = bearings[byBearing[0]] + (slot / homes.length) * 2 * Math.PI;
     const outer = homes.length > SINGLE_RING_UP_TO && slot % 2 === 1;

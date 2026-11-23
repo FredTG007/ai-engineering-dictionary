@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { useFullTextSearch } from "@/hooks/useFullTextSearch";
 import { useLearnedTerms } from "@/hooks/useLearnedTerms";
@@ -79,8 +79,11 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs, initialSlug = nu
   const progress = useMemo(() => progressByTrack(tracks, learned), [tracks, learned]);
   const progressById = useMemo(() => new Map(progress.map((entry) => [entry.trackId, entry])), [progress]);
 
+  const returnFocus = useRef<Element | null>(null);
   const selectWithSound = useCallback(
     (slug: string) => {
+      const trigger = document.activeElement;
+      if (trigger && trigger !== document.body && !trigger.closest(".panel")) returnFocus.current = trigger;
       play("select");
       selectTerm(slug);
     },
@@ -96,7 +99,15 @@ export function DictionaryApp({ terms, tracks, map, audioSlugs, initialSlug = nu
   );
 
   const hoverWithSound = useCallback((slug: string | null) => slug && play("hover"), [play]);
-  const closeTerm = useCallback(() => selectTerm(null), [selectTerm]);
+  const closeTerm = useCallback(() => {
+    selectTerm(null);
+    setSheet("peek");
+    const trigger = returnFocus.current;
+    requestAnimationFrame(() => {
+      const target = trigger?.isConnected ? trigger : document.querySelector(".search__input");
+      if (target instanceof HTMLElement || target instanceof SVGElement) target.focus({ preventScroll: true });
+    });
+  }, [selectTerm]);
 
   const resetView = useCallback(() => {
     selectTerm(null);

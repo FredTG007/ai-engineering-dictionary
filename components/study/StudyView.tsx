@@ -46,7 +46,7 @@ export function StudyView({ terms, tracks, onOpenTerm }: StudyViewProps) {
   }, []);
 
   return (
-    <main className="study" aria-label="Study flashcards">
+    <section className="study" aria-label="Study flashcards">
       <div className="study__sheet">
         <header className="study__header">
           <h2 className="study__title">Study</h2>
@@ -64,7 +64,7 @@ export function StudyView({ terms, tracks, onOpenTerm }: StudyViewProps) {
         />
         <ExportButtons cards={cards} trackNameOf={trackNameOf} fileStem={exportFileStem(filter, trackNameOf)} />
       </div>
-    </main>
+    </section>
   );
 }
 
