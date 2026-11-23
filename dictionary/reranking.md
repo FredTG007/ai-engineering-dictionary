@@ -1,23 +1,23 @@
 ---
 title: Reranking
-description: A second retrieval pass where a slower, more accurate model reorders candidate documents by how well they answer the query.
+description: A second pass where a slower, more accurate model reorders retrieved candidates by how well they answer the query.
 difficulty: intermediate
 interview: "Logs show the correct chunk is retrieved but sits at rank 14 while only the top 5 reach the prompt. How would you fix this without blowing your latency budget?"
-interviewAnswer: "Covers retrieving wide then reranking with a cross-encoder or small model that reads query and passage together, tuning candidate count against p95 latency, batching with a timeout and fallback to original order, and using rerank scores as an abstain threshold tuned on evals."
+interviewAnswer: "Look for retrieving wide then reranking with a cross-encoder or small model that reads query and passage together, tuning candidate count against p95 latency, batching with a timeout and fallback to original order, and using rerank scores as an abstain threshold tuned on evals."
 buildThis:
   title: Add a cross-encoder reranker to keyword search
   goal: Improve basic text search results by passing the top candidates through a dedicated cross-encoder reranker model.
   steps:
-    - Retrieve the top twenty text chunks for a query using simple keyword or vector search.
-    - Load a lightweight open-source cross-encoder reranker model from Hugging Face.
-    - Score each candidate document pair-wise against the query using the reranker.
-    - Sort the documents by the new scores and output only the top five highest-ranking results.
+    - Write 20 questions over a small document set and label the chunk that answers each, then retrieve the top 20 chunks per question with BM25 (rank_bm25) or vector search.
+    - Load a small open-weight cross-encoder such as cross-encoder/ms-marco-MiniLM-L6-v2 or BAAI/bge-reranker-base with sentence-transformers.
+    - Score each (query, candidate) pair with the reranker and sort by the new scores.
+    - Compare how often the labeled chunk lands in the top five before and after reranking.
   skills:
-    - Information Retrieval
+    - information retrieval
     - Hugging Face
     - Python
   time: an afternoon
-  stretch: Measure latency trade-offs by timing how long the reranker takes compared to the initial retrieval step.
+  stretch: Time the reranker at 20, 50 and 100 candidates and find the point where extra candidates stop improving the top five.
 ---
 
 Reranking is a second pass over retrieved candidates in which a more precise model scores each one against the query and reorders the list. The first-stage retriever is built for speed across millions of documents; the reranker is built for accuracy across a few dozen.
@@ -32,9 +32,9 @@ The standard shape is retrieve wide, rerank narrow. Pull 50 to 100 candidates us
 | Candidates kept after rerank | More context for the model, more tokens per call |
 | Reranker model size | Better ordering, slower scoring |
 
-The cost is real and shows up in [latency](./latency.md). One team watched p95 response time nearly double after adding a hosted reranker over 100 candidates; cutting to 40 candidates recovered most of the time with almost no loss in answer quality. Batch the scoring call, set a timeout, and fall back to the original order if the reranker is slow or unavailable.
+The cost is real and shows up in [latency](./latency.md). A typical pattern: p95 response time climbs sharply after adding a hosted reranker over 100 candidates, and cutting to around 40 candidates recovers most of the time with little loss in answer quality. Batch the scoring call, set a timeout, and fall back to the original order if the reranker is slow or unavailable.
 
-Rerankers also give you a useful signal. Their scores are usually more reliable for thresholding than raw similarity, so you can drop candidates below a threshold and let the model say "I don't know" instead of answering from weak context. That threshold should be tuned with [evals](./evals.md) in your [RAG](./rag.md) pipeline, not picked by intuition.
+Rerankers also give you a useful signal. Their scores are usually more reliable for thresholding than raw similarity, so you can drop candidates below a threshold and let the model say "I don't know" instead of answering from weak context. Score ranges differ between rerankers, so a threshold does not transfer when you change model; tune it with [evals](./evals.md) in your [RAG](./rag.md) pipeline instead of picking it by intuition.
 
 _Usage:_
 

@@ -1,5 +1,5 @@
 Citation verification is a check that runs after the model writes an answer and before anyone sees it. It takes each claim, finds the source passage the answer cites for it, and tests whether that passage really supports the claim.
 
-The reason you need it is a quiet failure. One subscription company's support bot cited the refund policy page, which was the right page, while stating a forty-five day window the page never mentioned. The real window was thirty days. Because the citation was present and correct, the people skimming transcripts trusted the number, and the error ran for three weeks.
+Here is why you need it. Imagine a contract review assistant that cites the right termination clause of a supplier agreement, while stating a sixty day notice period the clause never mentions. The clause says ninety days. Because the citation is present and correct, a lawyer skimming the summary trusts the number.
 
-The habit is to check claim against span, not answer against corpus. Use cheap exact-match checks for numbers and names, an entailment model or judge for sentences, and measure the checker's own accuracy against hand-labelled pairs.
+The habit is to check each claim against its cited span. Use cheap exact-match checks for numbers and dates after normalizing formats, an entailment model or judge for sentences, and measure the checker's own accuracy against hand-labeled pairs.

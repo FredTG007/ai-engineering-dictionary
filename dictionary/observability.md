@@ -3,12 +3,12 @@ title: Observability
 description: The ability to understand what an LLM system is doing in production from its logs, traces, metrics and recorded outputs.
 difficulty: beginner
 interview: "A customer reports the assistant gave a wrong answer yesterday afternoon. What would your observability setup need to let you find out why?"
-interviewAnswer: "Covers traces per request linking the exact prompt, prompt and model versions, retrieved context, tool calls and output, plus token counts, latency and cost. Mentions searchable logs with privacy controls, quality metrics and user feedback tied to the same trace ID."
+interviewAnswer: "Look for traces per request linking the exact prompt, prompt and model versions, retrieved context, tool calls and output, plus token counts, latency and cost. Strong answers also mention searchable logs with privacy controls, quality metrics and user feedback tied to the same trace ID."
 buildThis:
   title: Build an LLM call logger and tracer
   goal: Capture prompt tokens, latency, costs, and outputs for every LLM interaction in a local dashboard.
   steps:
-    - Write a wrapper function around your LLM calls to measure execution time and token usage.
+    - Write a wrapper around your LLM calls that records the prompt, output, latency and the token counts from the response usage field.
     - Store each trace record in a local SQLite database with a unique run ID.
     - Build a minimal web view using Streamlit to display recent traces and costs.
     - Trigger errors deliberately to confirm exception traces are recorded correctly.
@@ -22,7 +22,7 @@ buildThis:
 
 Observability is how well you can answer "what happened and why" about your LLM system after the fact, using the data it emits. For traditional services that means logs, metrics and traces. For LLM applications it also means capturing the actual prompts, retrieved context, model responses, tool calls, token counts and user feedback, because the interesting failures are usually about content, not crashes.
 
-The gap becomes painful the first time a user reports a bad answer. A legal research assistant told a lawyer that a statute had been repealed when it had not. The team could see the request in their API logs, with a 200 status and 3.1 seconds of latency, but not the prompt that was sent, which documents [RAG](./rag.md) had retrieved, or which [prompt version](./prompt-versioning.md) was live. Reproducing the answer took two days of guessing. After they started recording full request context, similar reports took minutes to diagnose: the retriever had pulled an outdated document.
+Missing observability hurts the first time a user reports a bad answer. Imagine a legal research assistant that tells a lawyer a statute has been repealed when it has not. The team can see the request in their API logs, with a 200 status and a normal latency, but not the prompt that was sent, which documents [RAG](./rag.md) retrieved, or which [prompt version](./prompt-versioning.md) was live. Reproducing the answer means guessing. With full request context recorded, the same report takes minutes to diagnose: the trace shows the retriever pulled an outdated document.
 
 Good LLM observability usually covers several layers:
 

@@ -3,26 +3,26 @@ title: Golden Dataset
 description: A curated, versioned set of inputs with known-good expected outputs that serves as the reference for running evals.
 difficulty: intermediate
 interview: "Your team wants to start running evals before each release but has no test data yet. How would you build a golden dataset?"
-interviewAnswer: "Covers sampling real production inputs including hard and edge cases, writing expected outputs or grading criteria with domain experts, and versioning the set. Mentions keeping it representative as usage shifts, adding past failures, and avoiding leakage into prompts."
+interviewAnswer: "A good answer samples real production inputs including hard and edge cases, writes expected outputs or grading criteria with domain experts, and versions the set. It also mentions keeping it representative as usage shifts, adding past failures, and avoiding leakage into prompts."
 buildThis:
-  title: Curate a Golden Dataset for a Support Bot
-  goal: Build a versioned CSV reference file of tricky customer questions and verified ideal answers.
+  title: Curate a golden dataset for an HR policy assistant
+  goal: Build a versioned file of real employee questions with verified answers, and score a model against it.
   steps:
-    - Collect 20 historical customer support tickets along with their verified correct resolutions.
-    - Format the inputs and expected outputs into a clean, version-controlled JSON or CSV file.
-    - Write a quick evaluation script that checks new model answers against this reference file.
-    - Calculate a baseline correctness score using exact match or semantic similarity.
+    - Collect 30 real questions employees have asked about leave, expenses and benefits, including a few the policy does not answer, and anonymize them.
+    - Write the verified answer for each from the policy documents, tag it with a category, and save it as a JSONL file in Git.
+    - Write a script that runs your assistant on every case and stores its answers with the dataset version.
+    - "Score with exact match for label-type fields (category, \"can't answer\") and an LLM judge with a short rubric for the free-text answers."
   skills:
     - Evals
-    - Dataset Curation
+    - Dataset curation
     - Testing
   time: an afternoon
-  stretch: Automate the evaluation script to run in GitHub Actions every time the reference file changes.
+  stretch: Run the eval in GitHub Actions on every prompt, model or code change and post per-category scores on the pull request.
 ---
 
 A golden dataset is a curated collection of inputs paired with expected outputs, or with clear criteria for a good output, that you treat as the reference standard for [evals](./evals.md). It is the fixed ruler you measure every version of your system against.
 
-The value of having one becomes obvious when you do not. A team comparing two models for a contract-summarization feature ran each on a fresh batch of random documents, got conflicting results on different days, and spent two weeks arguing. The real problem was that the inputs kept changing, so no comparison was apples to apples. A fixed set of 200 contracts with reviewed reference summaries settled the question in an afternoon.
+Without one, model comparisons turn into arguments. A typical case: a team comparing two models for a contract-summarization feature runs each on a fresh batch of random documents, gets conflicting results on different days, and cannot tell which model is better because the inputs keep changing. A fixed set of contracts with reviewed reference summaries makes every run comparable, and the question can be settled with numbers.
 
 Building a useful golden dataset is mostly curation work. Sources that tend to pay off:
 

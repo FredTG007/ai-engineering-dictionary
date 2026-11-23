@@ -1,5 +1,5 @@
-In a workflow, your code decides the order of model calls and tools. In an agent, the model decides what to do next as it runs. The difference is who holds the control flow, and that shapes cost, latency and how easy it is to test.
+In a workflow, your code decides the order of model calls and tools. In an agent, the model decides what to do next as it runs. Anthropic set out this distinction in its 2024 guide, Building Effective Agents. The difference is who holds the control flow, and that shapes cost, latency and how easy it is to test.
 
-Teams often start with an agent when a workflow would do. One support team gave a model a dozen tools. Each ticket took eight to fifteen calls, and no two runs looked alike. Almost every ticket followed one of five paths, so they rebuilt it as a workflow: classify, then route to a fixed handler. Cost fell by roughly seventy percent.
+Teams often start with an agent when a workflow would do. Picture an IT helpdesk agent with a dozen tools, where each ticket takes many calls and no two runs look alike. If almost every ticket follows one of five paths, rebuild it as a workflow: classify, then route to a fixed handler. Cost and latency become predictable.
 
-Start with fixed steps, and give the model control only where the fixed path keeps failing. Autonomy should earn its place.
+Start with fixed steps, and give the model control only where the fixed path keeps failing.

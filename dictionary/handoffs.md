@@ -3,7 +3,7 @@ title: Handoffs
 description: Passing a task, plus a compact summary of what is already known, from one agent or specialist to another.
 difficulty: intermediate
 interview: "Your triage agent routes billing questions to a billing specialist, but customers complain they have to repeat their order number. What is going wrong and how would you fix the handoff?"
-interviewAnswer: "Covers that the specialist starts from an empty or stripped context, so the handoff must carry a structured summary: goal, facts already gathered, actions taken, and open questions. Mentions logging the handoff payload, testing it in evals, and dropping raw transcript noise rather than passing everything."
+interviewAnswer: "A good answer spots that the specialist is missing facts the triage agent already gathered, whether its context was stripped or the facts were buried in a long transcript. It proposes a structured summary with the handoff (goal, confirmed facts, actions taken, open questions), logging the payload, and evals that check facts survive the handoff."
 buildThis:
   title: Build a two-agent triage-to-specialist handoff
   goal: Route a support message from a triage agent to one of two specialists with a structured state summary the specialist actually uses.
@@ -21,16 +21,18 @@ buildThis:
   stretch: Add a handoff back to triage when the specialist decides the message was misrouted, and make sure facts survive the round trip.
 ---
 
-A handoff is the moment one agent passes a task to another, along with enough state for the receiver to continue without starting over. The receiving agent might be a specialist with different tools, a cheaper model for a routine sub-task, or a human. The hard part is not the routing decision. It is deciding what the receiver needs to know and writing it down in a form the receiver will actually read.
+A handoff is the moment one agent passes a task to another, along with enough state for the receiver to continue without starting over. The receiving agent might be a specialist with different tools, a cheaper model for a routine sub-task, or a human. The hard part is deciding what the receiver needs to know and writing it in a form it will use.
 
 Handoffs exist because one agent that knows every tool gets worse at all of them. A [multi-agent](./multi-agent.md) design splits responsibilities so each [agent](./agent.md) has a short prompt, a small tool list and clear success criteria. The [orchestrator-worker](./orchestrator-worker.md) pattern is a handoff from a coordinator to workers; peer handoffs happen when a triage agent passes a customer to a billing or shipping specialist. Either way, a bad handoff shows up as a receiver that repeats work, asks questions already answered, or acts on stale assumptions.
 
-The classic failure is the specialist that starts from nothing. One support team built a triage agent that collected the customer's order number, email and the issue type, then handed off to a billing agent with only the latest user message. The billing agent's first reply, every single time, was "Could you share your order number?" Customers had already typed it, and a third of them left the conversation at that point. The fix was a structured summary passed with the handoff, and the re-ask rate dropped to near zero within a day.
+A common failure is the specialist that starts from nothing. A typical case: a triage agent collects the customer's order number, email and issue type, then hands off to a billing agent with only the latest user message. The billing agent's first reply is always "Could you share your order number?", customers who already typed it get annoyed, and some give up. Passing a structured summary with the handoff fixes it.
 
-| Carry across | Drop |
+The opposite default is also common. Many frameworks, including the OpenAI Agents SDK, pass the whole conversation history to the receiver unless you filter it. That avoids re-asking, but it carries noise, cost and instructions meant for the sender. Whether you pass everything or a summary, check that the facts the receiver needs are actually present and easy to find.
+
+| Carry across | Usually safe to drop |
 |---|---|
 | Goal and constraints in one or two sentences | Full transcript of the earlier conversation |
-| Facts already confirmed (IDs, dates, names) | Tool outputs that have already been summarised |
+| Facts already confirmed (IDs, dates, names) | Tool outputs that have already been summarized |
 | Actions already taken, including failed ones | The sender's internal reasoning |
 | Open questions and what the user is waiting for | Instructions that only applied to the sender's role |
 

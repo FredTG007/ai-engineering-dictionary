@@ -1,27 +1,28 @@
 ---
 title: Error Analysis
-description: Reading a sample of real failures, labelling what went wrong, and counting the categories before deciding what to fix.
+description: Reading a sample of real failures, labeling what went wrong, and counting the categories before deciding what to fix.
 difficulty: intermediate
 interview: "Your RAG assistant's thumbs-down rate doubled after a launch and the team wants to swap the model. What would you do before agreeing to that?"
-interviewAnswer: "Covers pulling a sample of failing traces, reading them and writing open notes, grouping notes into failure categories and counting them, fixing the largest category first, and turning each category into eval cases so the fix can be measured."
+interviewAnswer: "A good answer pulls a sample of failing traces and reads them before touching the model: a free-text note per trace on the first thing that went wrong, notes grouped into categories and counted, the largest category fixed first, and each category turned into eval cases so the fix can be measured."
 buildThis:
-  title: Tag and categorize LLM failures in a spreadsheet
-  goal: Build a systematic error categorization workflow to find out why an LLM prompt fails.
+  title: Find out why a prompt fails by reading fifty failures
+  goal: Turn a pile of wrong outputs into a counted list of failure categories and pick the first fix from the counts.
   steps:
-    - Collect 50 prompt-response pairs where the system output was incorrect.
-    - Define 4 common failure tags (e.g., hallucination, missing context, format error).
-    - Manually tag each failure and generate a summary count of the most frequent issues.
+    - Collect 50 input-output pairs where the system was wrong, from your logs or by running a small assistant over realistic inputs.
+    - In a spreadsheet, write a one-line free-text note per failure on the first thing that went wrong, without choosing categories yet.
+    - Group the notes into four to six tags, add a tag column, and count how many failures fall under each.
+    - Pick the largest tag, write down the fix you would try, and turn five of its failures into eval cases.
   skills:
-    - Debugging
-    - Data Categorization
-    - Analysis
-  time: under an hour
-  stretch: Write a Python script that parses your tagged CSV and plots a failure frequency chart.
+    - error analysis
+    - labeling
+    - spreadsheets
+  time: an afternoon
+  stretch: Write a Python script that reads the tagged CSV and plots failure counts per tag with matplotlib, then rerun it after your fix.
 ---
 
 Error analysis is the habit of reading a sample of your system's actual failures, writing down what went wrong in each one, and counting how often each kind of failure appears. It sounds too simple to need a name, but it is the step teams skip most often, and skipping it is how they end up fixing the wrong thing.
 
-The usual symptom is a team arguing about a fix nobody has measured. After a launch, a support assistant's thumbs-down rate doubled and the first proposal was to switch to a larger model. Someone pulled 100 bad conversations from [tracing](./tracing.md) and read them. Forty-one failed because the right help article was never retrieved, 22 because the bot answered from an outdated pricing page, and only nine looked like reasoning mistakes a bigger model might fix. The model swap would have addressed the smallest bucket at the highest cost.
+The usual symptom is a team arguing about a fix nobody has measured. For example, imagine a support assistant whose thumbs-down rate doubles after a launch, and the first proposal is to switch to a larger model. Someone pulls 100 bad conversations from [tracing](./tracing.md) and reads them. Forty-one fail because the right help article was never retrieved, 22 because the bot answered from an outdated pricing page, 15 because it ignored part of the question, 13 on tone or format, and nine look like reasoning mistakes a bigger model might fix. The model swap would address the smallest bucket at the highest cost.
 
 The process has a few plain steps:
 
@@ -35,7 +36,7 @@ The process has a few plain steps:
 
 Note the first failure, not every failure. In an [agent](./agent.md) trace, a bad tool choice at step two often causes everything after it, and counting the downstream symptoms inflates the wrong categories. Keep the categories coarse at first; you can split them once you see which ones matter.
 
-Error analysis is what makes the rest of an eval suite meaningful. Generic metrics such as "helpfulness" rarely match the ways your product actually breaks, while categories that come from reading real traces become specific checks, often scored by an [LLM-as-judge](./llm-as-judge.md) calibrated on the examples you just labelled. Repeat the exercise after every significant change, because fixing the top category reshuffles the list.
+Error analysis is what makes the rest of an eval suite meaningful. Generic metrics such as "helpfulness" rarely match the ways your product actually breaks, while categories that come from reading real traces become specific checks, often scored by an [LLM-as-judge](./llm-as-judge.md) calibrated on the examples you just labeled. Repeat the exercise after every significant change, because fixing the top category reshuffles the list.
 
 _Usage:_
 

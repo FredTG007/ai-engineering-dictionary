@@ -1,5 +1,5 @@
 Caching means saving the result of expensive work so the next identical or similar request can reuse it. Model calls are slow and billed per token, so even a modest hit rate helps both latency and spend. You can cache full responses, a processed prompt prefix at the provider, or retrieval results.
 
-Stale answers are the classic failure. An e-commerce assistant cached common answers for twenty-four hours. When the returns policy changed from thirty days to fourteen, the bot kept saying thirty for a full day, and support had to honour the old window.
+Stale answers are the classic failure. Imagine an internal HR assistant that caches common answers for a day. HR updates the parental-leave policy in the morning, and for the rest of the day employees still get the old answer.
 
-So tie invalidation to content updates, and keep lifetimes short for anything policy related. Never serve one user's personal details to another. And track how often cached answers turn out wrong, not just how much money they save.
+So tie invalidation to content updates, and keep lifetimes short for anything policy related. Build cache keys from everything that changes the answer, never serve one user's personal details to another, and track how often cached answers turn out wrong, not just how much money they save.

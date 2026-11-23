@@ -3,27 +3,27 @@ title: LLM Gateway
 description: A proxy between your services and model providers that centralizes keys, routing, limits, logging, caching and cost tracking.
 difficulty: intermediate
 interview: "Five teams call three model providers directly with their own keys, and finance cannot explain a doubled bill. How would you introduce an LLM gateway, and what would you be careful not to break?"
-interviewAnswer: "Covers a single proxy that holds provider keys, tags each request by team and feature for cost tracking, enforces quotas and rate limits, handles retries and fallbacks, and logs requests with PII controls; plus the gateway's added latency, streaming support, and avoiding a single point of failure."
+interviewAnswer: "Strong answers describe a single proxy that holds provider keys, tags each request by team and feature for cost tracking, enforces quotas and rate limits, handles retries and fallbacks, and logs requests with PII controls. They also watch the added latency, streaming pass-through, and the risk of a new single point of failure."
 buildThis:
-  title: Build a lightweight proxy gateway for API key management
-  goal: Route model requests through a custom local proxy that handles logging and fallback providers.
+  title: Build a small LLM gateway with logging and fallback
+  goal: Route model requests from your apps through one local proxy that holds the provider keys, logs every call and falls back on errors.
   steps:
-    - Write a basic FastAPI server that accepts standard chat completion payloads.
-    - Implement a routing layer that forwards requests to either OpenAI or Anthropic based on config.
-    - Add request and response logging to a local SQLite database with timestamps.
-    - Handle API rate limit errors by automatically retrying with an alternative provider.
+    - Write a FastAPI server with one chat endpoint that accepts an OpenAI-style request plus a caller ID header.
+    - "Translate the request to each provider's format (or use LiteLLM for the translation) and keep the provider keys only in the gateway's environment."
+    - Log caller, model, input and output tokens, latency and status for every request to a local SQLite table.
+    - On a 429 or 5xx from the primary provider, retry once and then send the request to the backup provider, logging which one served it.
   skills:
     - FastAPI
     - Python
-    - Proxies
+    - API design
     - Reliability
-  time: a weekend
-  stretch: Add a simple token bucket rate limiter to protect your downstream application from exceeding budget limits.
+  time: a day
+  stretch: Add a per-caller token bucket so one client cannot exhaust the shared provider quota.
 ---
 
-An LLM gateway is a service that sits between your applications and the model providers they call. Instead of every team holding its own API keys and calling providers directly, all traffic goes through one proxy that handles authentication, routing, limits, logging and billing data in one place. Applications usually talk to it through one common API, so switching providers becomes a configuration change.
+An LLM gateway is a service that sits between your applications and the model providers they call. Instead of every team holding its own API keys and calling providers directly, all traffic goes through one proxy that handles authentication, routing, limits, logging and billing data in one place. Applications usually talk to it through one common API, so switching providers becomes a configuration change. Common options include LiteLLM, Portkey, OpenRouter, Cloudflare AI Gateway and Kong AI Gateway, and many teams start with one of these before building their own.
 
-The need usually becomes obvious after a bill nobody can explain. One company had five teams calling three providers with keys pasted into separate services. The monthly bill doubled, and finance asked who was responsible. Nobody could say, because no request carried a team or feature tag. A batch job had been retrying failed calls in a tight loop for a week. After the gateway went in, every request carried a team and feature tag, per-team budgets triggered alerts, and the next runaway job was throttled within minutes.
+Teams often add one after a bill nobody can explain. A typical case: several teams call several providers with keys pasted into separate services, the monthly bill jumps, and nobody can say which feature caused it because no request carries a team or feature tag. The culprit turns out to be a batch job retrying failed calls in a tight loop. With a gateway, every request carries a team and feature tag, per-team budgets trigger alerts, and the next runaway job gets throttled before it shows up on an invoice.
 
 Typical responsibilities:
 

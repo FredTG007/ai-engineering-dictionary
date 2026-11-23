@@ -1,5 +1,5 @@
-Canary prompts are a small fixed set of probe requests sent through your production system on a schedule, with each output checked against a recorded baseline. They are not real traffic. They exist so that when something upstream changes, you find out before users do.
+Canary prompts are a small fixed set of probe requests sent through your production system on a schedule, with each output checked against expectations and a recorded baseline. They are not real traffic. They exist so that when something upstream changes, you find out before users do.
 
-Silent model updates are the classic trigger. One team pointed their extraction service at a provider's floating model alias. A quiet update one night changed how the model cased JSON keys, and a fifth of responses lost fields. Every request still returned success. Their canaries, ten fixed prompts run every twenty minutes with a schema check, flagged it within one cycle.
+Config changes are a common trigger. Imagine another team lowering the default output limit in a shared gateway. Long extraction answers now stop mid-object and fail to parse, yet every request still returns success. A few fixed prompts with a schema check would flag that within one cycle.
 
-Keep the set small, run it at temperature zero, use deterministic assertions, and wire the alert to an action, such as pinning the model version.
+Check canaries with deterministic assertions, not exact text matches, because hosted models are not perfectly repeatable, and some current models reject a temperature setting entirely. Keep the set small, and wire the alert to an action, such as rolling back the change.

@@ -1,5 +1,5 @@
-Message roles are the labels on each message in a chat request. System for standing instructions from the developer, user for what the person said, assistant for what the model said earlier, and tool for results from a function call. The model treats each one differently: the system turn as rules, user turns as requests, tool turns as data.
+Message roles are the labels on each message in a chat request. System for standing instructions from the developer, user for what the person said, assistant for what the model said earlier, and tool for results from a function call. Models are trained to treat the system turn as rules and tool turns as data, but that's a tendency, not a guarantee. The names also differ between providers.
 
-Putting content in the wrong role causes quiet bugs. One team wrote their bot's rules at the top of the first user message. The rules faded as conversations grew, and by turn eight the bot was ignoring its own formatting. Because the rules sat in a user turn, any later user turn could override them, which made prompt injection easy.
+Putting content in the wrong role causes bugs. Picture a bot whose rules sit at the top of the first user message. The rules fade as conversations grow, and any later user turn can override them, which makes prompt injection easier.
 
 Keep developer rules in the system message, user content in user turns, and use assistant turns for worked examples.

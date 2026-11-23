@@ -3,7 +3,7 @@ title: Agentic RAG
 description: Letting the model call retrieval as a tool, inspect what came back, and search again, instead of one fixed retrieve-then-answer pass.
 difficulty: intermediate
 interview: "Your single-pass RAG bot answers 80 percent of questions well but fails on ones that need a follow-up lookup. Product wants an agentic loop. How would you build it without wrecking latency and cost?"
-interviewAnswer: "Covers exposing search as a tool so the model can rewrite, retrieve, judge sufficiency and retrieve again, keeping the single pass as the default and escalating only when it fails, caps on iterations and tokens, logging the trajectory so retrieval quality can still be measured, and tracking p95 latency and cost per answer alongside accuracy."
+interviewAnswer: "Look for exposing search as a tool so the model can rewrite, retrieve, judge sufficiency and retrieve again, keeping the single pass as the default and escalating only when it fails, caps on iterations and tokens, logging the trajectory so retrieval quality can still be measured, and tracking p95 latency and cost per answer alongside accuracy."
 buildThis:
   title: Turn a single-pass RAG script into a bounded retrieval loop
   goal: Give the model a search tool and let it decide when to look again, with hard limits on iterations and tokens.
@@ -25,7 +25,7 @@ Agentic RAG means treating retrieval as a tool the model can call, rather than a
 
 The questions that motivate it are the ones a single pass cannot serve. "Does the plan my team is on include audit logs, and how do I export them?" needs one lookup to learn which plan the team is on and a second, dependent lookup for that plan's export procedure. A pipeline retrieves once with the whole question, gets a mix of plan pages and export pages, and guesses. A loop can retrieve the plan, read it, then form the next query with the plan name in it. The same loop can also notice that nothing relevant came back and try a synonym, which is what [query decomposition](./query-decomposition.md) and rewriting do in a fixed way, but here under the model's control.
 
-The cost is that the model is now in charge of how much work happens. An e-commerce team shipped a retrieval loop that improved multi-hop accuracy from 52 to 79 percent on their eval set, and their p95 latency moved from 2 seconds to 14. Every question, including "what are your opening hours", was going through two or three searches because the model was told to be thorough. Their per-answer cost tripled. The fix was not to remove the loop but to bound it: the single pass stayed as the default, the loop ran only when a cheap sufficiency check said the first results were weak, and iterations were capped at three.
+The cost is that the model is now in charge of how much work happens. A typical case: an e-commerce retrieval loop lifts multi-hop accuracy on the eval set by a wide margin, while p95 latency goes from a couple of seconds to well over ten. Every question, including "what are your opening hours", goes through two or three searches because the prompt tells the model to be thorough, and per-answer cost roughly triples. The usual fix is to keep the loop and bound it: the single pass stays as the default, the loop runs only when a cheap sufficiency check says the first results are weak, and iterations are capped at three.
 
 | Design | Latency | Cost | Handles multi-hop | Easy to evaluate |
 | --- | --- | --- | --- | --- |
@@ -39,6 +39,6 @@ Evaluation changes shape too. With a pipeline, you can score retrieval and gener
 
 _Usage:_
 
-- "Multi-hop accuracy went up 27 points and p95 went from 2 seconds to 14. We need a budget on that loop."
+- "Multi-hop accuracy is way up, but so is p95. That loop needs a budget."
 - "Only escalate to the search loop when the first pass scores below the threshold; opening hours don't need three lookups."
 - "Log every query the agent issued, or we can't tell a retrieval miss from a bad stopping decision."

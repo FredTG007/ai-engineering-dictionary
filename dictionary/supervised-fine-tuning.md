@@ -3,28 +3,28 @@ title: Supervised Fine-Tuning (SFT)
 description: Training a pretrained model on prompt and ideal-response pairs so it learns to imitate those responses.
 difficulty: advanced
 interview: "After SFT on 2,000 support transcripts, your model copies agents' typos and sometimes invents order numbers. What went wrong and how would you rebuild the dataset?"
-interviewAnswer: "Covers SFT imitating its data, including errors and facts the model cannot know, cleaning and reviewing examples, removing answers that depend on unavailable information, masking loss to response tokens, holding out a test set, and comparing against a prompt-only baseline."
+interviewAnswer: "Strong answers explain that SFT imitates its data, including errors and facts the model cannot know. The rebuild cleans and reviews examples, removes answers that depend on information the model will not have, masks the loss to response tokens, holds out a test set, and compares against a prompt-only baseline."
 buildThis:
-  title: Fine-tune a model on custom instructions
-  goal: Train an open-weights model on a small dataset of custom prompt-response pairs using QLoRA.
+  title: Fine-tune a small model on custom instructions
+  goal: Train a small open-weights model on a few hundred prompt-response pairs with QLoRA and compare it with the base model.
   steps:
-    - Format a small CSV dataset of input prompts and target responses into JSONL.
-    - Set up an Unsloth or Hugging Face training script with 4-bit quantization.
-    - Run the fine-tuning loop for a few epochs on a cloud GPU notebook.
-    - Test the trained model against the base model on held-out prompts.
+    - Write or collect two to three hundred reviewed prompt-response pairs, save them as JSONL in chat format, and hold out thirty for testing.
+    - "Load a small instruct model such as Qwen2.5-1.5B-Instruct or Llama 3.2 1B in 4-bit with Unsloth or Hugging Face TRL's SFTTrainer, using the model's own chat template and loss on response tokens only."
+    - Train a LoRA adapter for one to three epochs on a free Colab or Kaggle GPU.
+    - Generate answers for the held-out prompts from the tuned and base models and compare them side by side.
   skills:
     - PyTorch
     - QLoRA
     - Hugging Face
   time: a day
-  stretch: Evaluate the fine-tuned model against the base model using an automated LLM-as-a-judge scoring script.
+  stretch: Evaluate the fine-tuned model against the base model using an automated LLM-as-judge scoring script.
 ---
 
 Supervised fine-tuning (SFT) trains a pretrained model on examples of a prompt paired with the response you want, adjusting its weights so it produces similar responses to similar prompts. It is the most common form of [fine-tuning](./fine-tuning.md), and it is also the stage that turns a raw pretrained [LLM](./llm.md) into an instruction-following assistant before any preference training.
 
-SFT teaches imitation, and the model imitates everything in the data. A team fine-tuned a small model on 2,000 real support transcripts and found it reproduced agents' typos, their habit of saying "let me check that for you" with nothing to check, and order numbers that looked plausible but did not exist. The human agents had looked those numbers up in a tool the model never saw, so the model learned to produce the shape of an order number without the lookup. That is a training-data cause of [hallucination](./hallucination.md).
+SFT teaches imitation, and the model imitates everything in the data. Picture a small model tuned on a few thousand raw support transcripts. It reproduces the agents' typos, their habit of saying "let me check that for you" with nothing to check, and order numbers that look plausible but do not exist. The human agents had looked those numbers up in a tool the model never sees, so the model learns to produce the shape of an order number without the lookup. That is a training-data cause of [hallucination](./hallucination.md).
 
-The training objective is next-token prediction on the target response. Each example is formatted with the same [chat template](./chat-template.md) the model will see at inference time, and the loss is usually computed only on the response [tokens](./tokens.md), so the model learns to answer rather than to reproduce prompts. Getting the template wrong is a common silent bug: the tuned model works in the notebook and degrades behind the serving stack.
+The training objective is next-token prediction on the target response. Each example is formatted with the same [chat template](./chat-template.md) the model will see at inference time, and the loss is usually computed only on the response [tokens](./tokens.md), so the model learns to answer rather than to reproduce prompts. Getting the template wrong is a common bug that raises no error: the tuned model works in the notebook and degrades behind the serving stack.
 
 | Choice | Typical guidance |
 |---|---|

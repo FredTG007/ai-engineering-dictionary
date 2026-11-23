@@ -1,5 +1,5 @@
-A native audio model takes in or produces audio directly inside one model, instead of chaining speech to text, a text model, and text to speech. It hears the waveform rather than a transcript, so tone, hesitation and interruptions survive, and there are no gaps between stages.
+A native audio model, also called a speech-to-speech or realtime model, takes in or produces audio directly inside one model, instead of chaining speech to text, a text model, and text to speech. It hears the waveform rather than a transcript, so tone, hesitation and interruptions survive, and there are no gaps between stages.
 
-One appointment booking team measured about one point eight seconds per turn with their cascade, and callers kept talking over the bot. A native model brought the turn to around six hundred milliseconds. But their content filter now had no transcript to inspect, and compliance asked how they would prove what the bot said.
+Imagine a booking line where the cascade takes close to two seconds a turn and callers talk over the bot. A native model can bring that well under a second. The catch is control. Realtime APIs return a transcript, but it arrives with the audio, so there's no text step to filter before the caller hears it.
 
-The transcript is where logging, filtering and evals happen in a cascade. If you go native, plan a parallel transcription and your filtering strategy before launch, not after the first complaint.
+If you go native, plan logging, filtering and evals before launch, not after the first complaint.

@@ -1,5 +1,5 @@
-Context engineering is deciding what goes into the model's context window on every call: which instructions, documents, history and tool results, and in what order. Most of it is the code that assembles everything around the prompt.
+Context engineering is deciding what goes into the model's context window on every call: which instructions, documents, history and tool results, and in what order. Most of it is the code that assembles everything around the prompt. The term spread in mid-2025 as a better name for this work than prompt engineering.
 
-It becomes its own discipline once several sources compete for space. One assistant worked well in demos, then started ignoring its formatting rules in long sessions. Thirty turns of history and four large tool outputs had pushed the system prompt far from the end, and the rules were drowned out. The prompt never changed. The context around it did.
+It becomes its own discipline once several sources compete for space. A typical failure: an assistant works well in demos, then starts ignoring its formatting rules in long sessions. Long history and large tool outputs have pushed the system prompt far from the end, and the rules get drowned out. The prompt is fine; its surroundings are not.
 
-So summarize old turns, strip tool responses down to the fields that matter, and log the exact context for each request. Then run evals whenever you change what goes in, not just the wording.
+So summarize old turns, strip tool responses down to the fields that matter, and log the exact context for each request. Then run evals when what goes in changes.

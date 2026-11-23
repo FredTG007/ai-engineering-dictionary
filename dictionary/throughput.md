@@ -3,18 +3,18 @@ title: Throughput
 description: How much work a model deployment completes per unit of time, measured in tokens or requests per second across all users.
 difficulty: intermediate
 interview: "Your self-hosted model handles one user quickly but falls over at fifty concurrent users. How do you think about throughput versus latency?"
-interviewAnswer: "Covers tokens or requests per second across all users versus per-request speed. Discusses batching and continuous batching, GPU memory limits from the KV cache, how larger batches raise per-user latency, and load testing at realistic concurrency and prompt lengths."
+interviewAnswer: "A good answer separates tokens or requests per second across all users from per-request speed, then discusses batching and continuous batching, GPU memory limits from the KV cache, how larger batches raise per-user latency, and load testing at realistic concurrency and prompt lengths."
 buildThis:
   title: Build a load testing script for LLM APIs
   goal: Measure tokens per second and requests per second under concurrent load against a local endpoint.
   steps:
     - Write an asynchronous Python script using asyncio and httpx to send concurrent requests.
-    - Simulate multiple users sending prompts to a local vLLM or Ollama instance.
+    - Simulate multiple users sending prompts to a local vLLM server, or to Ollama with OLLAMA_NUM_PARALLEL raised above its default.
     - Track total generation time, output token counts, and error rates.
     - Calculate aggregate throughput metrics across all concurrent workers.
   skills:
     - Python
-    - AsyncIO
+    - asyncio
     - Benchmarking
   time: an afternoon
   stretch: Plot a latency-versus-throughput curve by gradually increasing the concurrency level until errors occur.
@@ -22,7 +22,7 @@ buildThis:
 
 Throughput is the total amount of work a system completes over time, usually measured in output tokens per second or requests per second across all concurrent users. It is a property of the whole deployment, not of a single request. [Latency](./latency.md) tells you how long one user waits; throughput tells you how many users you can serve at once with acceptable waits.
 
-The two are easy to confuse until load arrives. A team benchmarked their self-hosted model by sending one request at a time, measured 80 tokens per second, and sized hardware assuming that number would scale linearly with GPUs. In production, with 50 concurrent users, each user saw about 15 tokens per second while total throughput was far higher than the benchmark suggested. Their capacity estimate was wrong in both directions: they had overestimated per-user speed and underestimated total capacity.
+The two are easy to confuse until load arrives. A typical mistake is to benchmark a self-hosted model by sending one request at a time and size hardware from that single-stream speed. Under real concurrency each user streams far more slowly than the benchmark, while the deployment as a whole produces far more tokens per second than the benchmark suggested. The estimate ends up wrong in both directions: per-user speed overestimated, total capacity underestimated.
 
 Several factors set the throughput of an LLM deployment. [Batching](./batching.md) is the largest lever, because GPUs are much more efficient when processing many sequences together. Memory limits how many sequences fit at once, which ties throughput to [KV cache](./kv-cache.md) size, context length, and [quantization](./quantization.md). Output length matters too: generating tokens is slower per token than processing the prompt, so a workload of long answers needs far more capacity than one of short classifications.
 

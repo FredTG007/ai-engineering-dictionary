@@ -1,5 +1,5 @@
-A skill library is a collection of named procedures an agent can choose from. Each skill packages a prompt, the tools it may call, and checks that confirm it did the job. The agent reads a short menu of descriptions, picks one, and loads only that skill's instructions for the task.
+A skill library is a collection of named procedures an agent can load when a task calls for them. Each skill holds the instructions for one job, and often scripts or reference files. The agent sees a short menu of descriptions and loads the full instructions only for the skills it picks, sometimes several at once.
 
-The usual trigger is duplication nobody noticed. One company found three teams had each written their own send invoice prompt for the shared agent. One required a purchase order number, one made it optional, and one didn't know the field existed. Customers got different invoices, and finance spent a week reconciling them. Collapsing the three into one versioned skill fixed it in a release.
+The term comes from Voyager, a 2023 research agent that stored working code as reusable skills. Today the common form is Anthropic's Agent Skills: a folder with a skill file whose short description is always in context, while the rest loads only when needed.
 
-Give each skill one owner, a version history, honest descriptions, and tests that run before any new version goes live.
+The library fixes duplication. Without it, the same procedure ends up written three times by three teams, each slightly different. Give each skill one owner, a version history and an accurate description, and add tests before shipping new versions.

@@ -1,28 +1,28 @@
 ---
 title: Hallucination
-description: When a model states something false or unsupported with full confidence, such as an invented fact, citation or policy.
+description: When a model states something false or unsupported as if it were fact, such as an invented citation or policy.
 difficulty: beginner
 interview: "Your support bot told a customer about a refund policy your company does not have. How would you reduce the chance of that happening again?"
-interviewAnswer: "Covers grounding answers in retrieved policy documents, instructing the model to say it does not know when sources are silent, requiring citations, checking answers against sources with evals or a judge, and routing policy commitments through guardrails or human review."
+interviewAnswer: "Look for grounding answers in retrieved policy documents, telling the model to say it does not know when sources are silent, requiring citations, checking answers against sources with evals or a judge, and routing policy commitments through guardrails or human review."
 buildThis:
-  title: Detect Unsupported Claims in Generated Summaries
-  goal: Write a script that catches when an LLM invents facts not found in the source text.
+  title: Detect unsupported claims in generated summaries
+  goal: Write a checker that flags claims in a summary that the source text does not support.
   steps:
-    - Generate a summary of a factual article using a high-temperature LLM setting to force errors.
-    - Write a prompt for a separate verification model asking it to break the summary into individual claims.
-    - Check each individual claim against the original source text to see if it is supported.
-    - Output a hallucination score based on the percentage of unsupported claims.
+    - Generate summaries of ten short factual articles, then hand-insert two or three false claims into some of them so you know what the checker should catch.
+    - Prompt a verification model to split each summary into individual claims, returned as a JSON list.
+    - For each claim, ask the model whether the source text supports it, contradicts it or does not mention it, quoting the supporting passage when there is one.
+    - Report the share of unsupported claims per summary and check how many of your planted errors were caught.
   skills:
-    - Hallucination
     - Evals
-    - Fact-Checking
+    - Fact-checking
+    - Prompt design
   time: an afternoon
-  stretch: Automatically highlight unsupported sentences in red using a simple command-line interface.
+  stretch: Print each summary in the terminal with unsupported sentences highlighted in red, using a library such as Rich.
 ---
 
-A hallucination is output that sounds plausible but is not true or not supported by the information the model was given. It might be a made-up statistic, a citation to a paper that does not exist, an API method that was never shipped, or a company policy nobody wrote. The defining feature is confidence: the model presents the invented detail in the same tone as everything else.
+A hallucination is output that sounds plausible but is not true or not supported by the information the model was given. It might be a made-up statistic, a citation to a paper that does not exist, an API method that was never shipped, or a company policy nobody wrote. What makes it hard to catch is that the invented detail is written in the same tone as everything else.
 
-It happens because an [LLM](./llm.md) generates likely text, not verified text. When the right answer is missing from its training data or its [context window](./context-window.md), the model still produces the most plausible continuation, and plausible is not the same as correct. A support bot asked about a refund window it was never told about will often invent a reasonable-sounding number. One widely reported airline case involved exactly that: the bot described a bereavement refund policy that did not exist, and a tribunal ordered the airline to honor it.
+It happens because an [LLM](./llm.md) generates likely text, not verified text. When the right answer is missing from its training data or its [context window](./context-window.md), the model still produces the most plausible continuation, and plausible is not the same as correct. A support bot asked about a refund window it was never told about will often invent a reasonable-sounding number. The best-known case is Moffatt v. Air Canada (2024): the airline's website chatbot wrongly told a customer he could apply for a bereavement fare after traveling, when the airline's actual policy did not allow claims after travel. British Columbia's Civil Resolution Tribunal held the airline responsible for its chatbot's answer and ordered it to pay him the difference.
 
 | Cause | Typical symptom | Mitigation |
 | --- | --- | --- |

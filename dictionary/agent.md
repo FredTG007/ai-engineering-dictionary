@@ -3,26 +3,26 @@ title: Agent
 description: An LLM system that decides its own next steps, calling tools and reacting to results in a loop until a task is done.
 difficulty: beginner
 interview: "Product wants an agent to resolve refund tickets end to end. How do you decide whether it should be an agent or a fixed workflow, and what controls would you require?"
-interviewAnswer: "Covers using an agent only when steps cannot be known in advance, preferring workflows for predictable paths, and controls such as step and token caps, least-privilege tools, human approval for irreversible actions like refunds, step logging, and evaluating path as well as outcome."
+interviewAnswer: "Refund tickets mostly follow known steps, so a good answer leans toward a workflow with at most a small agentic section, and requires controls such as step and token caps, least-privilege tools, human approval for irreversible actions like refunds, step logging, and evaluating path as well as outcome."
 buildThis:
   title: Build a file search and summary agent
   goal: Create a script that lists local files, reads matching documents, and answers questions about them.
   steps:
     - "Write three distinct Python tools: list directory, read file text, and search text."
-    - Configure an LLM client with system instructions explaining when and how to use these tools.
-    - Implement a execution loop to handle tool calls returned by the model.
+    - Configure an LLM client (the Anthropic or OpenAI Python SDK both support tool calling) with system instructions explaining when and how to use these tools.
+    - Implement an execution loop that runs each requested tool, returns the result to the model and stops after a fixed number of steps.
     - Test the agent with a multi-step user request like finding a specific note and summarizing it.
   skills:
     - Tool Use
     - Python
     - File I/O
-  time: a day
-  stretch: Give the agent a memory log file so it can recall findings across separate tool calls.
+  time: an afternoon
+  stretch: Give the agent a memory log file so it can recall findings across separate runs.
 ---
 
 An agent is an LLM-based system that decides for itself what to do next in pursuit of a goal, typically by choosing tools to call, observing the results, and repeating until it judges the task complete. The defining feature is that the model controls the sequence of steps, rather than following a fixed path written in code.
 
-The distinction matters because it changes how a system fails. A fixed [workflow](./workflows-vs-agents.md) that classifies a ticket, retrieves an article and drafts a reply fails in predictable places. An agent given the same job plus access to a refund API might decide to issue a refund it was never meant to, or loop for 40 steps searching for an order that does not exist. One team found a single stuck conversation had made over 200 model calls before a timeout killed it, and their daily spend spiked accordingly.
+The distinction matters because it changes how a system fails. A fixed [workflow](./workflows-vs-agents.md) that classifies a ticket, retrieves an article and drafts a reply fails in predictable places. Give an agent the same job plus access to a refund API, and a new failure appears: the model reads a frustrated customer's message, decides a refund is the fastest resolution, and calls the API, even though refunds over a set amount were supposed to need a manager's sign-off. The policy lived in the prompt, and the prompt was advice; nothing in the code stopped the call. A workflow would only have reached the refund step through an explicit approval branch.
 
 An agent is built from a few parts working together:
 
@@ -41,5 +41,5 @@ Agents need tighter operational controls than single model calls. Cap the number
 _Usage:_
 
 - "Does this need to be an agent, or is it three steps we could just hard-code?"
-- "One run hit 200 calls. We need a step cap and a token budget."
+- "The approval rule is in the prompt, so it's a suggestion. Put it in the refund tool."
 - "The agent can draft the refund, but a human clicks approve."

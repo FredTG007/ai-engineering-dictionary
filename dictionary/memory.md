@@ -3,26 +3,27 @@ title: Memory
 description: Mechanisms that let an LLM application keep and recall information across turns or sessions beyond a single context window.
 difficulty: intermediate
 interview: "Your assistant keeps forgetting user preferences between sessions, but storing everything makes it act on outdated facts. How would you design its memory?"
-interviewAnswer: "Covers separating short-term conversation context from long-term stored facts, deciding what to extract and save, retrieving only relevant memories per turn, updating or expiring stale entries, letting users view and delete memories, and privacy controls."
+interviewAnswer: "Strong answers separate short-term conversation context from long-term stored facts, decide what to extract and save, retrieve only relevant memories per turn, update or expire stale entries, and let users view and delete memories under clear privacy controls."
 buildThis:
-  title: Build a SQLite conversation memory layer
-  goal: Store and retrieve past chat turns to give your assistant persistent context across sessions.
+  title: Build a fact-based memory layer with SQLite
+  goal: Give an assistant persistent memory by extracting durable facts after each session and loading them into the next.
   steps:
-    - Set up a local SQLite database with tables for threads and messages.
-    - Write a function that appends user and assistant turns after each call.
-    - Inject the last N relevant messages into the system prompt context.
-    - Test recall by starting a new session and asking about earlier details.
+    - "Set up a SQLite database with a `facts` table (user, key, value, updated_at)."
+    - After each session, ask a model to extract durable facts such as preferences, names and dates as JSON, and upsert them so a newer value replaces an older one.
+    - "At the start of a new session, load that user's facts into the prompt as clearly labeled context, separate from the system instructions."
+    - "Test with scripted sessions where a fact is stated, later changed (\"I moved to Lisbon\"), and then asked about."
   skills:
     - Python
     - SQLite
-    - Prompt Engineering
+    - Prompt design
+    - Structured output
   time: an afternoon
-  stretch: Add a background summarization step that compresses old messages into a running profile when history grows too long.
+  stretch: Add a command that lets the user list and delete stored facts, and check the assistant stops using a deleted one.
 ---
 
 Memory, in LLM applications, is any mechanism that lets the system keep information and bring it back later, beyond what fits in or survives a single call. Models are stateless; everything they "remember" must be sent again in the [context window](./context-window.md) on each request, so memory is really a question of what you store and what you choose to send back.
 
-Two opposite symptoms push teams toward a memory design. The first is forgetting: a user tells a travel assistant they are vegetarian, and three sessions later it recommends a steakhouse. The second is overloading: a team kept every past message in the prompt to avoid forgetting, and after a few weeks long-running users hit context limits, costs per message climbed, and the assistant started surfacing details from months-old conversations that were no longer true.
+Two opposite symptoms push teams toward a memory design. The first is forgetting: a user tells a travel assistant they are vegetarian, and three sessions later it recommends a steakhouse. The second is overloading: keep every past message in the prompt to avoid forgetting, and long-running users eventually hit context limits, cost per message climbs, and the assistant starts surfacing details from months-old conversations that are no longer true.
 
 It helps to separate memory by scope:
 

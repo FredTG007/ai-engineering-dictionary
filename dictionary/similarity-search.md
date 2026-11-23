@@ -3,14 +3,14 @@ title: Similarity Search
 description: Finding the stored items whose vectors are closest to a query vector, used to retrieve content by meaning rather than keywords.
 difficulty: intermediate
 interview: "Your vector search returns documents that look related but rarely contain the answer. How do you diagnose and improve it?"
-interviewAnswer: "Covers checking the embedding model fits the domain, chunk size and boundaries, the distance metric, top-k choice, and approximate index recall settings, measuring recall on labeled queries, and adding reranking or hybrid keyword search for exact terms."
+interviewAnswer: "A good answer checks whether the embedding model fits the domain, then chunk size and boundaries, the distance metric, top-k and the approximate index recall settings. It measures recall on labeled queries and adds reranking, or hybrid keyword search for exact terms."
 buildThis:
   title: Build a local semantic search engine from scratch
   goal: Index a folder of text files and search them by meaning using local embeddings and cosine similarity.
   steps:
     - Write a script to read text files from a local folder and split them into paragraph chunks.
-    - Generate vector embeddings for each chunk using a free local embedding model.
-    - Store the vectors and text chunks in a simple numpy array or a local vector database.
+    - Generate embeddings for each chunk with a free local model, such as all-MiniLM-L6-v2 through the sentence-transformers library.
+    - Store the vectors in a NumPy array and the text chunks in a parallel list, saved to disk so you only embed once.
     - Take a text query, embed it, compute cosine similarity against all chunks, and print the top matches.
   skills:
     - Embeddings
@@ -30,7 +30,7 @@ Exact search compares the query with every stored vector, which is accurate but 
 | Index search breadth | Better recall | Slower queries |
 | Similarity threshold | Fewer, more relevant results | Empty results for unusual queries |
 
-"Most similar" is not the same as "relevant", and that gap causes real bugs. One team's HR assistant answered questions about the UK parental leave policy using the US document, because the two were worded almost identically and the US one ranked slightly higher. Similarity search had done its job; the system had no way to know which country the user was in. Adding [metadata filtering](./metadata-filtering.md) on region fixed it.
+The closest vectors are not always the relevant ones, and that gap causes real bugs. For example, an HR assistant can answer a question about the UK parental leave policy from the US document, because the two are worded almost identically and the US one ranks slightly higher. Similarity search did its job; the system had no way to know which country the user was in. [Metadata filtering](./metadata-filtering.md) on region fixes this kind of miss.
 
 Results also depend heavily on what you index. Chunks that are too large blur several topics together, chunks that are too small lose context, and duplicate content crowds out everything else in the top k. Measure retrieval quality directly with a set of queries and known relevant passages, and consider adding [reranking](./reranking.md) to reorder the candidates with a more precise model.
 

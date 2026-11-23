@@ -1,5 +1,5 @@
-A tool-result budget is a limit on what an agent may consume in a single run. You can count it in tool calls, tokens, seconds, or dollars, and usually all four. When the agent reaches a cap it must stop, summarise what it has, or ask before continuing.
+A tool-result budget limits how much an agent may take in from its tools. Per result, it caps how much a single tool output can add to the context, truncating or paging anything larger. Per run, it caps tool calls, tokens, seconds and dollars. When the agent hits a cap, it must stop, summarize what it has, or ask before continuing.
 
-Budgets exist because an agent loop has no natural end. One team ran research agents overnight and woke to a day that cost eight times the normal amount. A single job had been asked to find a setting in a repository, could not find it, and re-read the same file about three hundred times. Nothing crashed. It just kept going until the morning deploy killed it.
+Budgets exist because an agent loop has no natural end. Picture an overnight job hunting for a setting that doesn't exist. It re-reads the same file hundreds of times, and because old results get trimmed from its context, it never notices. Nothing crashes. The bill just grows.
 
 Set caps a little above what successful runs normally use. At the cap, have the model return a short summary, and log the reason.

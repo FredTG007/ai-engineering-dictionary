@@ -1,44 +1,45 @@
 ---
 title: Canary Prompts
-description: Fixed probe prompts sent through the live system on a schedule, with alerts when their outputs change, to catch silent regressions.
+description: Fixed probe prompts sent through the live system on a schedule, with alerts when their outputs change, to catch regressions early.
 difficulty: intermediate
-interview: "Your provider updated the model behind your API alias overnight and your JSON parser started failing on a fraction of traffic. How would you detect this kind of change within minutes next time?"
-interviewAnswer: "Covers sending a small fixed set of prompts through the production path on a schedule, checking each output with deterministic assertions and a hash or similarity against a recorded baseline, alerting on any delta, and pinning model versions or routing to a fallback when a canary trips."
+interview: "A config change in your LLM gateway broke JSON output for part of your traffic, and nobody noticed for a week because every request returned 200. How would you detect this kind of change within minutes next time?"
+interviewAnswer: "A good answer sends a small fixed set of prompts through the real production path on a schedule and checks each output with deterministic assertions, using a similarity threshold over repeated runs for free text rather than exact-match hashes, since hosted models are not bit-for-bit deterministic. It ties a tripped canary to an action: paging someone, rolling back the change, or routing to a fallback."
 buildThis:
-  title: Run a canary probe against a model endpoint every hour
-  goal: Detect a changed model or prompt by comparing probe outputs against a stored baseline and alerting on differences.
+  title: Run a canary probe against your LLM endpoint every hour
+  goal: Detect an upstream change by checking a fixed set of probe outputs against assertions and a stored baseline.
   steps:
-    - Write ten prompts with deterministic expectations, such as a JSON shape, a required key, or a fixed classification label.
-    - Store a baseline run with temperature zero, recording each output and the assertions it passes.
-    - Schedule the probes with cron or a GitHub Action and compare each run against the baseline.
-    - Send a message to a chat channel or email when any assertion or similarity check fails.
+    - Write ten prompts with checkable expectations, such as a JSON shape, a required key, a fixed classification label, or a refusal on a probe that should be refused.
+    - Record a baseline run, setting temperature to zero only if your model accepts it, and save each output with the assertions it passes.
+    - Schedule the probes with cron or a scheduled GitHub Actions workflow; fail a probe on a broken assertion, or when three repeated runs of a free-text probe all fall below an embedding-similarity threshold against the baseline.
+    - Post to a Slack or Discord webhook when any probe fails, including the prompt, the output and the failed check.
   skills:
     - Monitoring
     - Assertions
-    - Cron
+    - Scheduling
     - Python
   time: an afternoon
-  stretch: Swap the model alias to an older version and confirm the canary fires within one scheduled run.
+  stretch: Lower the max output tokens in your client config so long answers get cut off, and confirm the canary fires within one scheduled run.
 ---
 
-Canary prompts are a fixed set of probe requests sent through the production path on a schedule, with each output checked against a recorded baseline. They work like the canary in a mine: they are not real traffic, they are cheap to run, and when they change you know something upstream has changed before users tell you. The thing that changed can be a provider's model update, a prompt edit that slipped through, a broken retrieval index or a dependency behind a [gateway](./llm-gateway.md).
+Canary prompts are a fixed set of probe requests sent through the production path on a schedule, with each output checked against expectations and a recorded baseline. The name borrows from the canary in a coal mine: they are not real traffic, they are cheap to run, and when they change you know something upstream has changed before users tell you. The same practice is also called synthetic monitoring or probe prompts. The thing that changed can be a provider's model update, a prompt edit that slipped through, a broken retrieval index, or a config change in a [gateway](./llm-gateway.md).
 
-Silent model updates are the classic trigger. One team pointed their extraction service at a provider's floating model alias. A quiet update one night changed how the model cased JSON keys, so `orderId` became `order_id` in about a fifth of responses. The parser dropped those fields and the downstream job filled them with nulls. Nothing errored and no dashboard moved, because the requests all returned 200. Their canaries, ten fixed extraction prompts run every 20 minutes with a schema assertion, flagged the change within one cycle. Without them the first signal would have been a finance report a week later.
+Do not confuse them with two other uses of "canary" in this field. A canary release sends a small share of real traffic to a new version before a full rollout. A canary token is a secret string planted in a prompt or document so you can detect when it leaks or gets echoed back. Canary prompts are neither: they are fixed, synthetic requests that watch a live system.
 
-Good canaries have deterministic expectations. Run them at temperature zero and check them with [assertions](./assertion-based-evals.md): the output parses, a key is present, a classification label matches, a refusal fires on a probe that should be refused. For free-text probes, compare against the baseline with an embedding similarity threshold rather than exact matching, so you alert on a changed meaning rather than a changed comma. Keep the set small, 10 to 30 prompts, so the cost is negligible and the alert is readable.
+Config changes are a common trigger. For example, imagine an extraction service behind a shared gateway, where another team lowers the default max output tokens to cut costs. Long documents now produce JSON that stops mid-object, the parser drops those records, and every request still returns 200, so no dashboard moves. A canary set of ten fixed extraction prompts, including one long document, with a schema assertion on each, would flag the change within one cycle instead of when a downstream report looks wrong.
+
+Good canaries have checkable expectations. Check them with [assertions](./assertion-based-evals.md): the output parses, a key is present, a classification label matches, a refusal fires on a probe that should be refused. Set temperature to zero where the model accepts it, but do not rely on it: hosted APIs are not bit-for-bit deterministic even at zero, and current Claude models and OpenAI reasoning models reject the parameter outright. So never alert on an exact-hash mismatch for free text. Compare free-text probes against the baseline with an embedding similarity threshold, and alert only when several repeated runs fall below it. Keep the set small, roughly 10 to 30 prompts, so the cost is negligible and the alert is readable.
 
 | Signal | Offline [regression evals](./regression-evals.md) | Canary prompts |
 | --- | --- | --- |
 | When it runs | Before a release | Continuously in production |
-| What it catches | Your changes | Changes you did not make |
+| What it catches | Your changes | Changes you did not make or did not test |
 | Size | Hundreds of cases | A handful of probes |
 
-Canaries sit between [online and offline evals](./online-vs-offline-evals.md). They run against the live stack, which gives them the production prompt, model, index and config, but they use fixed inputs, which keeps the outputs comparable over time. That makes them an early detector for [drift](./drift.md) in the system itself rather than in user behaviour.
+Canaries sit between [online and offline evals](./online-vs-offline-evals.md). They run against the live stack, which gives them the production prompt, model, index and config, but they use fixed inputs, which keeps the outputs comparable over time. That makes them an early detector for [drift](./drift.md) in the system itself rather than in user behavior.
 
-Wire the alert to an action. A tripped canary should page someone, pin the model to the last known version, or route traffic to a [fallback model](./fallback-models.md) until a person has looked. Log canary results alongside your [observability](./observability.md) data so the moment of change lines up with everything else you can see.
+Wire the alert to an action. A tripped canary should page someone, roll back the last config or prompt change, or route traffic to a [fallback model](./fallback-models.md) until a person has looked. Log canary results alongside your [observability](./observability.md) data so the moment of change lines up with everything else you can see.
 
 _Usage:_
 
-- "The canaries fired at two in the morning. The provider swapped the model behind the alias."
-- "Ten fixed prompts every twenty minutes, temperature zero, schema check on each one."
-- "Pin the model version until we understand why canary seven started refusing."
+- "Canary four started failing the schema check right after the gateway deploy."
+- "Don't hash the outputs, they won't match byte for byte. Assert on the shape."

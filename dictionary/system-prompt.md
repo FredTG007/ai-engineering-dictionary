@@ -3,26 +3,26 @@ title: System Prompt
 description: The standing instructions placed before a conversation that set a model's role, rules, tone and output format for every turn.
 difficulty: beginner
 interview: "Your support bot keeps ignoring a rule in its system prompt once conversations get long. What would you check and change?"
-interviewAnswer: "Covers how instructions compete with long conversation history, keeping the system prompt focused and free of contradictions, stating rules plainly with examples, trimming or summarizing old turns, and adding eval cases for long sessions instead of only single-turn tests."
+interviewAnswer: "A good answer explains how instructions compete with long conversation history, then keeps the system prompt focused and free of contradictions, states rules plainly with examples, trims or summarizes old turns, and adds eval cases for long sessions instead of only single-turn tests."
 buildThis:
-  title: Build a persona-constrained support bot
-  goal: Write a system prompt that forces an LLM to follow strict rules, tone, and formatting constraints.
+  title: Write and test a system prompt for a travel booking assistant
+  goal: Write a system prompt with clear rules, tone and format for a travel assistant, and test it against inputs designed to break it.
   steps:
-    - Draft a multi-section system prompt detailing persona, forbidden topics, and output structure.
-    - Write a test suite of ten edge-case user inputs designed to break the rules.
-    - Iterate on the prompt wording to patch loopholes discovered during testing.
-    - Bundle the system prompt into a simple chat script.
+    - "Draft a system prompt with sections for role, rules (for example: never quote a price that is not in the provided fare data, answer in the user's language), tone and output format."
+    - Write ten edge-case user inputs designed to break the rules, including a long conversation where a rule-breaking request comes on turn twelve.
+    - Run each input through a cheap model and record which rules were broken.
+    - Reword, reorder or cut rules to fix the failures, and rerun all ten after every change.
   skills:
-    - Prompt Engineering
+    - Prompt engineering
     - Testing
     - Python
-  time: under an hour
+  time: an afternoon
   stretch: Add automated assertions in your test script to check if model responses violate any system rules.
 ---
 
-A system prompt is a block of instructions that sits at the start of every request and frames how the model should behave. It typically defines the assistant's role, the rules it must follow, the tone, the output format and how to handle edge cases. Most chat APIs give it a dedicated slot separate from user messages, one of the [message roles](./message-roles.md), and models are trained to give it more weight.
+A system prompt is a block of instructions that sits at the start of every request and frames how the model should behave. It typically defines the assistant's role, the rules it must follow, the tone, the output format and how to handle edge cases. Most chat APIs give it a dedicated slot separate from user messages, one of the [message roles](./message-roles.md), and models are trained to give it more weight. The slot's name varies: a top-level `system` parameter on Anthropic, and `developer` messages or the `instructions` field on current OpenAI models.
 
-The system prompt is where product decisions become model behavior. If the bot must never discuss pricing, always answer in the user's language, or refuse to give medical advice, those rules start here. One retail team discovered their assistant was happily recommending competitors' products because nothing in the system prompt told it otherwise. A single line fixed it, but only after a screenshot circulated internally.
+The system prompt is where product decisions become model behavior. If the bot must never discuss pricing, always answer in the user's language, or refuse to give medical advice, those rules start here. For example, a retail assistant with no rule about competitors will recommend competitors' products when asked for alternatives, because nothing tells it otherwise. One line in the system prompt fixes that.
 
 It is not a security boundary. Users can often get a model to reveal or ignore its system prompt through [jailbreak](./jailbreak.md) attempts or [prompt injection](./prompt-injection.md) hidden in documents. Do not put secrets, API keys or internal URLs in it, and do not rely on it alone to block harmful actions. Enforce critical rules in code with [guardrails](./guardrails.md) and permission checks.
 

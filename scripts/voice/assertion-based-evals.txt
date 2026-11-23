@@ -1,5 +1,5 @@
-Assertion based evals are checks on model output written as ordinary code. Does the JSON parse, is the required key present, does the regex match, is the reply under a length, does the generated code run. They are deterministic, free per case, and give the same answer every time.
+Assertion based evals are checks on model output written as ordinary code. Does the JSON parse, is the required key present, does the generated code run. They are deterministic, nearly free per case, and give the same answer every time.
 
-Judges are expensive and noisy when used for everything. One team graded every case in a three thousand item suite with a model judge on each pull request. The bill reached four hundred dollars a week and the score wobbled between identical runs. They found most failures could be stated as rules. Thirty assertions replaced the judge on eighty percent of cases and the suite ran in seconds.
+Imagine an insurance claims tool where a model judge grades every eval case on each pull request. The bill climbs to hundreds of dollars a week and the score wobbles between identical runs. Yet most failures can be stated as rules, like invalid JSON or a payout figure missing from the claim. If assertions settle most cases, the judge only grades the rest, and the bill drops with it.
 
 Run the cheapest check that can fail a case first, and save the judge for tone and faithfulness.

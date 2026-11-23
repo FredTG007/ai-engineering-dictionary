@@ -3,19 +3,19 @@ title: Text-to-Speech (TTS)
 description: Generating spoken audio from text, giving an AI system a voice for calls, assistants and accessibility.
 difficulty: beginner
 interview: "Callers say your voice agent sounds slow and mispronounces dosages and addresses. How would you improve the text-to-speech stage?"
-interviewAnswer: "Covers streaming LLM output and sending sentence or clause chunks to TTS early, measuring time to first audio, normalizing numbers, units and abbreviations before synthesis, pronunciation hints, stopping playback on barge-in, and keeping replies short."
+interviewAnswer: "Strong answers stream LLM output and send sentence or clause chunks to TTS early, then measure time to first audio. They normalize numbers, units and abbreviations before synthesis, add pronunciation hints, stop playback on barge-in, and keep replies short."
 buildThis:
   title: Build a text-to-speech reading assistant
-  goal: Convert a local text file into an audio podcast using an open-source text-to-speech engine.
+  goal: Convert a local text file into a single audio file using an open-weights text-to-speech model that runs on your machine.
   steps:
-    - Install a Python library like Kokoro or edge-tts.
-    - Write a script that reads a text file and splits it into manageable sentence chunks.
-    - Loop through the chunks to synthesize speech audio files.
-    - Concatenate the audio chunks into a single playable MP3 file.
+    - Install a local open-weights TTS model such as Kokoro (the kokoro Python package) or Piper, plus ffmpeg.
+    - Write a script that reads a text file, rewrites numbers, units and abbreviations into speakable words, and splits it into sentence chunks.
+    - Synthesize each chunk to a WAV file and time how long the first chunk takes.
+    - Join the chunks into one MP3 with ffmpeg or pydub and listen for mispronunciations.
   skills:
     - Python
-    - Audio Synthesis
-    - File I/O
+    - Audio synthesis
+    - Text normalization
   time: under an hour
   stretch: Add multi-voice support by assigning different speakers to alternating paragraphs in the text.
 ---
@@ -24,7 +24,7 @@ Text-to-speech converts written text into synthetic audio. In a [voice agent](./
 
 Time to first audio matters more than total synthesis time. Users judge responsiveness by when the voice begins, not when the sentence ends. The common approach is to [stream](./streaming.md) the LLM's output, split it at sentence or clause boundaries, and send each piece to TTS as soon as it is ready, so speech begins while the model is still writing. This mirrors the role of [time to first token](./time-to-first-token.md) in text interfaces.
 
-The most common production problems come from text that reads fine but sounds wrong. A pharmacy assistant's replies included "Take 2.5mg 2x/day", which the TTS engine pronounced as "two point five M G two X slash day". Callers were confused and some called back to check. The fix was a normalization step that rewrote units, abbreviations, dates and symbols into speakable words before synthesis, plus a [system prompt](./system-prompt.md) change telling the model to write for the ear.
+The most common production problems come from text that reads fine but sounds wrong. For example, a pharmacy assistant that writes "Take 2.5mg 2x/day" may hear its TTS engine say "two point five M G two X slash day", which confuses callers on exactly the detail that matters. The fix is a normalization step that rewrites units, abbreviations, dates and symbols into speakable words before synthesis, plus a [system prompt](./system-prompt.md) change telling the model to write for the ear.
 
 Other details worth handling:
 

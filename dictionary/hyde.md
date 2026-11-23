@@ -3,7 +3,7 @@ title: HyDE (Hypothetical Document Embeddings)
 description: Ask the model to draft a plausible answer, embed that draft, and retrieve with it instead of the raw question.
 difficulty: intermediate
 interview: "Your internal wiki search works for long questions but returns junk for two-word queries like 'vpn timeout'. How could HyDE help, and what would you watch for?"
-interviewAnswer: "Covers generating a short hypothetical answer so the query vector looks like a document rather than a question, measuring recall before and after on a golden set, the extra model call's latency and cost, and the risk that a fabricated draft pulls in the wrong document when the model has no real knowledge of the topic."
+interviewAnswer: "Look for generating a short hypothetical answer so the query vector looks like a document rather than a question, measuring recall before and after on a golden set, the extra model call's latency and cost, and the risk that a fabricated draft pulls in the wrong document when the model has no real knowledge of the topic."
 buildThis:
   title: Measure HyDE against plain query embedding
   goal: Find out whether embedding a model-written draft answer retrieves better chunks than embedding the question on your own corpus.
@@ -21,13 +21,13 @@ buildThis:
   stretch: Try averaging the query vector with the draft vector and see whether the blend beats either alone.
 ---
 
-HyDE is a retrieval trick where you ask the model to write a short, plausible answer to the user's question first, then use [embeddings](./embeddings.md) of that draft to search the corpus instead of embedding the question itself. The draft is never shown to the user. It exists only to produce a vector that looks like the documents you are hoping to find.
+HyDE is a retrieval trick where you ask the model to write a short, plausible answer to the user's question first, then use [embeddings](./embeddings.md) of that draft to search the corpus instead of embedding the question itself. The draft is never shown to the user. It exists only to produce a vector that looks like the documents you are hoping to find. The method was introduced by Gao et al. in "Precise Zero-Shot Dense Retrieval without Relevance Labels" (2022).
 
-The reason it works is that questions and answers live in different parts of embedding space. A three-word query such as "vpn drops laptop" shares little vocabulary or structure with the help-center article that resolves it, which is written in full sentences about split tunnelling and idle timeouts. A hypothetical answer written in the voice of that article lands much closer to it under [similarity search](./similarity-search.md). It is a cousin of [query rewriting](./query-rewriting.md), but instead of rephrasing the question it jumps straight to the shape of the result.
+The reason it works is that questions and answers live in different parts of embedding space. A three-word query such as "vpn drops laptop" shares little vocabulary or structure with the help-center article that resolves it, which is written in full sentences about split tunneling and idle timeouts. A hypothetical answer written in the voice of that article lands much closer to it under [similarity search](./similarity-search.md). It is a cousin of [query rewriting](./query-rewriting.md), but instead of rephrasing the question it jumps straight to the shape of the result.
 
-One team saw the effect clearly on an internal IT assistant. Long, well-formed questions retrieved the right article about 80 percent of the time, but terse searches typed from a phone retrieved it under 40 percent of the time. Adding a HyDE step with a small, fast model lifted short-query recall to roughly 70 percent with no change to the index. Their [RAG](./rag.md) prompt and chunks stayed identical; only the query vector changed.
+An internal IT assistant is a typical place to see the effect. Long, well-formed questions usually retrieve the right article, while terse searches typed from a phone often miss it. A HyDE step with a small, fast model can close much of that gap with no change to the index: the [RAG](./rag.md) prompt and chunks stay identical, and only the query vector changes.
 
-The costs are real and easy to underestimate. Every search now needs a generation call before the retrieval call, which adds a few hundred milliseconds of [latency](./latency.md) and a per-request model bill. Worse, if the model knows nothing about the topic, it will still write a confident draft, and that draft can steer retrieval toward the wrong document entirely. A fabricated feature name in the draft is a fabricated feature name in the query.
+HyDE has costs. Every search now needs a generation call before the retrieval call, which adds a few hundred milliseconds of [latency](./latency.md) and a per-request model bill. Worse, if the model knows nothing about the topic, it will still write a fluent draft, and that draft can steer retrieval toward the wrong document entirely. A fabricated feature name in the draft is a fabricated feature name in the query.
 
 | Situation | HyDE likely helps | HyDE likely hurts |
 | --- | --- | --- |

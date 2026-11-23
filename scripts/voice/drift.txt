@@ -1,5 +1,5 @@
-Drift is the slow gap that opens between the conditions your system was tested for and the ones it actually faces. The model can change under you, your users can start asking different things, or the data you retrieve from can change. Nothing visibly breaks. Quality just erodes.
+Drift is the gap that opens between the conditions your system was tested for and the ones it actually faces. It can be gradual or sudden. The model can change under you, your users can start asking different things, or the data you retrieve from can change. Often nothing errors. Quality just erodes.
 
-One team used a provider alias meaning "latest". One Tuesday their extraction pipeline started returning dates in a different format, because the provider had moved the alias to a new snapshot. Nothing had been deployed on their side, so the change log showed nothing.
+A typical case: a team calls a provider alias meaning "latest". One morning their extraction pipeline starts returning dates in a new format, because the provider moved the alias to a new snapshot. Nothing was deployed on their side.
 
-Pin an explicit model version, and treat upgrades as deliberate releases gated by regression evals. Then watch production itself: sample live traffic into evals, look for new topics, and refresh your golden dataset so offline scores keep tracking reality.
+Pin an explicit model version, track its retirement date, and treat upgrades as deliberate releases gated by regression evals. Then watch production itself: sample live traffic into evals, look for new topics, and refresh your golden dataset so offline scores keep tracking reality.

@@ -3,20 +3,21 @@ title: Chunking
 description: Splitting documents into smaller passages before embedding them, so retrieval can return focused, relevant pieces of text.
 difficulty: beginner
 interview: "Retrieval keeps returning passages that cut off halfway through the answer a user needs. How would you rethink your chunking?"
-interviewAnswer: "Covers chunk size versus focus, overlap between chunks, splitting on document structure like headings rather than fixed character counts, and keeping metadata such as title and section. Mentions measuring retrieval hit rate on real questions before and after a change."
+interviewAnswer: "A good answer weighs chunk size against focus, uses overlap between chunks, splits on document structure like headings rather than fixed character counts, and keeps metadata such as title and section in each chunk. It should also mention measuring retrieval hit rate on real questions before and after a change."
 buildThis:
   title: Split long documents with overlapping chunks
   goal: Write a Python function that divides a long text file into smaller overlapping segments for retrieval.
   steps:
     - Write a script that reads a multi-page article or book chapter from a text file.
-    - Implement a sliding window function that splits the text into chunks of 500 characters.
-    - Add a 50-character overlap between adjacent chunks to prevent cutting sentences in half.
-    - Print the resulting chunks to verify their sizes and boundary points.
+    - Implement a sliding window function that splits the text into chunks of about 500 characters.
+    - Add a 50-character overlap between adjacent chunks, so a sentence cut at one boundary is more likely to appear whole in the neighboring chunk.
+    - Write a second splitter that only breaks at sentence or paragraph boundaries and prefixes each chunk with the document title and nearest heading.
+    - Print chunks from both splitters side by side and count how many start or end mid-sentence.
   skills:
-    - Text Processing
+    - Text processing
     - Python
     - RAG
-  time: under an hour
+  time: an afternoon
   stretch: Implement semantic chunking by splitting text wherever embedding distance between sentences spikes.
 ---
 
@@ -24,7 +25,7 @@ Chunking is splitting source documents, once [document ingestion](./document-ing
 
 Chunk size is a balancing act. Large chunks carry more context but blend several topics into one vector, so they match many queries loosely and few precisely, and they eat [tokens](./tokens.md) in the prompt. Small chunks match precisely but can lose the information needed to interpret them. A sentence like "This limit does not apply to enterprise plans" means little if the chunk does not say which limit.
 
-That loss of context is a common source of wrong answers. One team's assistant told customers their data was retained for 30 days when the real figure for their plan was 90. The 30-day sentence was retrieved on its own, cut off from the heading that said it applied only to the free tier. Including the section heading and document title in each chunk fixed most cases like it.
+That loss of context is a common source of wrong answers. A typical case: an assistant tells a customer their data is retained for 30 days when the figure for their plan is 90, because the 30-day sentence was retrieved on its own, cut off from the heading that said it applied only to the free tier. Including the section heading and document title in each chunk fixes most cases like it. [Contextual retrieval](./contextual-retrieval.md) goes a step further and has a model write a short note situating each chunk in its document before embedding.
 
 | Strategy | How it splits | Best for |
 | --- | --- | --- |

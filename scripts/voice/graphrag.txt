@@ -1,5 +1,5 @@
-GraphRAG is retrieval that builds a graph of entities and the relationships between them when documents are ingested, then answers questions by walking that graph as well as searching by vector similarity. Plain retrieval finds passages that look like the question. A graph finds passages that are connected through named things, which is what multi-hop questions need.
+GraphRAG is retrieval that builds a graph of entities and the relationships between them when documents are ingested, then uses that graph as well as vector search to answer questions. The name comes from a 2024 Microsoft Research project, whose core idea is to group the graph into communities and summarize each one, so questions about a whole corpus have something to retrieve. Today the term also covers any retrieval that follows a graph.
 
-The cost lands up front. One legal research team ran entity extraction over forty thousand contracts and received an eleven thousand dollar invoice before answering a single question. Then monthly amendments changed enough of the graph to require repeated partial re-extraction.
+The cost lands up front. A model has to read every chunk to extract entities, and the bill arrives before a single question is answered. When documents change, parts of the graph need extracting again.
 
-The habit is to confirm your failing questions really span several documents before building a graph, try cheaper fixes first, and scope the graph to the few entity types that matter.
+So confirm your failing questions really span several documents, try cheaper fixes first, and scope the graph to the few entity types that matter.

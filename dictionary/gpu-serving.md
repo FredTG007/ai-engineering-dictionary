@@ -3,27 +3,27 @@ title: GPU Serving
 description: Running model inference on your own GPU infrastructure, including the engines, scaling, and capacity planning it requires.
 difficulty: advanced
 interview: "Your team wants to move a high-volume workload from a hosted API to self-hosted GPUs to save money. How would you plan capacity and scaling, and what costs would you count?"
-interviewAnswer: "Covers memory budget for weights plus KV cache, quantization and parallelism across GPUs, continuous batching engines, load testing throughput and latency, slow cold starts, scaling on queue depth with warm replicas and API fallback, and comparing cost per million tokens including ops time."
+interviewAnswer: "Strong answers start from the memory budget for weights plus KV cache, then cover quantization and parallelism across GPUs, continuous batching engines, load testing throughput and latency, slow cold starts, scaling on queue depth with warm replicas and an API fallback, and cost per million tokens including ops time."
 buildThis:
-  title: Serve an Open Model Locally with vLLM
-  goal: Spin up a local high-throughput inference server for a 7B parameter open-weights model.
+  title: Serve an open model on one GPU with vLLM
+  goal: Run an OpenAI-compatible inference server for a small open-weights model and measure how it behaves under load.
   steps:
-    - Set up a Python virtual environment and install vLLM alongside PyTorch.
-    - Download a compact open model like Llama-3-8B-Instruct from Hugging Face.
-    - Launch the vLLM server with PagedAttention enabled on your local GPU.
-    - Send an OpenAI-compatible API request from a local Python script to test generation speed.
+    - "Get a machine with one NVIDIA GPU (a cloud instance or a rented GPU), create a fresh virtual environment and `pip install vllm`, which brings a matching PyTorch."
+    - "Pick a small open-weights instruct model (roughly 1B-8B parameters) that fits your GPU memory and appears on vLLM's supported-models list."
+    - "Start the server with `vllm serve <model>` and set `--max-model-len` and `--gpu-memory-utilization` to fit your GPU."
+    - Call it with the OpenAI Python client pointed at the local base URL, with streaming on, and record time to first token and tokens per second.
   skills:
-    - GPU Serving
+    - GPU serving
     - vLLM
     - Infrastructure
     - Inference
   time: an afternoon
-  stretch: Benchmark the tokens-per-second throughput under concurrent requests using Apache Bench.
+  stretch: "Benchmark with vLLM's own benchmark tool (`vllm bench serve` in recent versions) or GuideLLM to get tokens per second, TTFT and latency at several concurrency levels."
 ---
 
 GPU serving is the work of hosting a model on GPUs you control and exposing it as an API to your applications. Rather than calling a provider, you choose hardware, run an inference engine that loads the weights and schedules requests, and handle scaling, monitoring, and upgrades yourself. It is how teams run [open-weight models](./open-weight-models.md), custom [fine-tuned](./fine-tuning.md) models, or workloads that cannot leave their network.
 
-The motivation is usually cost at scale, data control, or latency, and the surprise is usually operational effort. A team moved a high-volume summarization workload off a hosted API to save money. The GPU bill was indeed lower, but the first month included two outages from out-of-memory crashes, a slow cold start that took twelve minutes to load weights on new nodes, and an engineer spending most of their time tuning the engine. The savings were real only after they counted those costs and built automation.
+The motivation is usually cost at scale, data control, or latency, and the surprise is usually operational effort. A typical case: a team moves a high-volume summarization workload off a hosted API to save money. The GPU bill is lower, but the first weeks bring out-of-memory crashes, cold starts where new nodes take many minutes to load weights, and an engineer spending most of their time tuning the engine. The savings only hold up once those costs are counted and the operations are automated.
 
 Memory is the central planning constraint. The model weights must fit, plus the [KV cache](./kv-cache.md) for every concurrent sequence, plus engine overhead. A rough budget starts with parameter count times bytes per parameter, adjusted by [quantization](./quantization.md), and then reserves the rest for cache. Large models are split across several GPUs with tensor or pipeline parallelism, which adds interconnect requirements and complexity.
 
@@ -35,4 +35,4 @@ _Usage:_
 
 - "New replicas take ten minutes to load weights, so scale on queue depth, not CPU."
 - "We're memory bound at 32k context; either quantize or add a second card."
-- "Self-hosting only wins if utilization stays above about half."
+- "Self-hosting only wins if the GPUs stay busy. Work out our break-even utilization before we sign the reservation."

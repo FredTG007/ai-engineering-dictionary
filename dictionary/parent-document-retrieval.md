@@ -1,9 +1,9 @@
 ---
 title: Parent-Document Retrieval
-description: Match on small chunks for precision, then hand the model the larger passage those chunks came from.
+description: A retrieval method that matches on small chunks, then gives the model the larger passage they came from.
 difficulty: intermediate
 interview: "Your RAG bot retrieves the right 200-token chunk from a pricing table but still quotes the wrong column. What is happening and what retrieval change would you try first?"
-interviewAnswer: "Covers how tiny chunks match well but arrive without the headers and surrounding rows that give them meaning, indexing small children while storing a pointer to a larger parent section, swapping children for parents before generation with deduplication, and measuring answer accuracy and context size before and after."
+interviewAnswer: "A good answer explains how tiny chunks match well but arrive without the headers and surrounding rows that give them meaning, indexing small children while storing a pointer to a larger parent section, swapping children for parents before generation with deduplication, and measuring answer accuracy and context size before and after."
 buildThis:
   title: Index small chunks, answer from their parents
   goal: Build a two-level index where retrieval happens on sentences but generation sees whole sections.
@@ -23,7 +23,7 @@ buildThis:
 
 Parent-document retrieval separates the text you search over from the text you give the model. You index small chunks, because small chunks produce precise embeddings and match specific questions well. When a small chunk is retrieved, you swap it for the larger section it was cut from, because the model needs the surrounding context to answer correctly. Some libraries call the same idea small-to-big or parent-child chunking.
 
-The problem it solves shows up as soon as [chunking](./chunking.md) gets aggressive. A fintech team tuned their [RAG](./rag.md) pipeline down to 200-token chunks after seeing recall improve on their eval set, and recall did improve. Answers got worse. A chunk containing "Enterprise: 2.1 percent plus 30 cents" matched fee questions perfectly, but the chunk had lost the table header that said whether those figures applied to domestic or international cards. The model picked one, and it was the wrong one about half the time. The retrieval was right; the context was starved.
+The problem it solves shows up as soon as [chunking](./chunking.md) gets aggressive. For example, imagine a payments company that tunes its [RAG](./rag.md) pipeline down to 200-token chunks because recall improves on the eval set. Recall does improve, but answers get worse. A chunk containing "Enterprise: 2.1 percent plus 30 cents" matches fee questions well, yet it has lost the table header that says whether those figures apply to domestic or international cards. The model has to guess which one. Retrieval found the right chunk, but the chunk lacked its header.
 
 The fix is a two-level index. Each child chunk stores a pointer to its parent, which might be the enclosing section, the full table with its header, or a window of a few hundred tokens around the child. Retrieval runs on children. Before generation, children are replaced by their parents and duplicates are collapsed, so three hits inside one section yield one section in the prompt.
 

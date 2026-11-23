@@ -3,26 +3,26 @@ title: ReAct Pattern
 description: A prompting pattern where the model alternates short reasoning steps with tool actions and reads each result before continuing.
 difficulty: intermediate
 interview: "Your research agent answers multi-step questions in one shot and often guesses intermediate facts it could have looked up. How would restructuring it around ReAct change its behavior, and what new failure modes would you watch for?"
-interviewAnswer: "Covers interleaving a brief thought, an action such as a search, and the observed result in a loop so later steps depend on real data, plus step limits, repeated-action detection, the extra latency and tokens per step, and tracing the thoughts and observations to debug runs."
+interviewAnswer: "A good answer describes interleaving a brief thought, an action such as a search, and the observed result in a loop so later steps depend on real data, plus step limits, repeated-action detection, the extra latency and tokens per step, and tracing the thoughts and observations to debug runs."
 buildThis:
   title: Build a ReAct loop with a calculator tool
   goal: Code a minimal ReAct agent that loops between reasoning steps and calculator tool calls until it solves a math query.
   steps:
-    - Set up a local Python script using a base LLM and a simple add/multiply Python function as a tool.
-    - Write a prompt template that forces the model to output a Thought, an Action, and wait for an Observation.
-    - "Parse the model's text output to extract tool names and arguments, then execute the function."
-    - Feed the tool result back into the conversation history and run the loop until the final answer appears.
+    - Set up a Python script that calls any chat model and defines add and multiply functions as tools.
+    - "Write a prompt that makes the model output a Thought and an Action line, then stop and wait for an Observation (use a stop sequence on \"Observation:\")."
+    - "Parse the model's text output with a regex to extract the tool name and arguments, then execute the function."
+    - Append the tool result as an Observation, run the loop until a Final Answer line appears, and cap it at eight steps.
   skills:
-    - Prompt Engineering
-    - Function Calling
+    - prompt engineering
+    - output parsing
     - Python
   time: an afternoon
-  stretch: Add a web search API tool and let the agent handle multi-step questions that require both math and external facts.
+  stretch: "Replace the text parser with the provider's native tool calling, add a search tool, and compare step counts on ten questions that need both math and outside facts."
 ---
 
 ReAct, short for "reasoning and acting", is a pattern where the model works through a task by alternating between a short piece of reasoning, an action such as a search or an API call, and the observation that action returns. It was described by Yao and colleagues in 2022, and most modern [agent](./agent.md) frameworks still follow its basic shape, even when they no longer print the reasoning as plain text.
 
-The pattern fixes a specific failure: a model that has to guess the facts in the middle of a task. One team's research assistant was asked which of two suppliers had the shorter delivery time to a given city. Answering in one shot, it made up a plausible delivery estimate for one supplier and compared it with a real figure for the other. Run as ReAct, the same model wrote "I need supplier A's delivery terms", called the search tool, read the result, and only then moved on to supplier B. Each step was based on data it had just seen, not on what it remembered.
+The pattern fixes a specific failure: a model that has to guess the facts in the middle of a task. For example, ask a research assistant which of two suppliers has the shorter delivery time to a given city. Answering in one shot, it may invent a plausible delivery estimate for one supplier and compare it with a real figure for the other. Run as ReAct, the same model writes "I need supplier A's delivery terms", calls the search tool, reads the result, and only then moves on to supplier B. Each step rests on data it has just seen instead of on what it remembers.
 
 A ReAct trace looks roughly like this:
 

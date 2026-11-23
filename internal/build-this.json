@@ -3,10 +3,10 @@
     "title": "Split traffic between two prompt variants",
     "goal": "Route incoming requests to two different prompts and log user ratings to find the better one.",
     "steps": [
-      "Set up a simple router script to randomly assign incoming user queries to Prompt A or Prompt B.",
-      "Call the LLM using both prompts and capture the generated outputs.",
-      "Collect a thumbs-up or thumbs-down feedback score from the user interface for each response.",
-      "Calculate the win rate for each prompt variant using a basic metrics aggregation script."
+      "Assign each user ID to Prompt A or Prompt B by hashing the ID, so the same user always gets the same variant.",
+      "Call the LLM with only the assigned variant and log the variant ID, user ID, tokens and latency with every request.",
+      "Collect a thumbs-up or thumbs-down rating in the UI and join it to the logged variant ID.",
+      "Fix the sample size up front, then compare thumbs-up rates per variant and check cost and latency as guardrails."
     ],
     "skills": [
       "Python",
@@ -14,33 +14,16 @@
       "Analytics"
     ],
     "time": "an afternoon",
-    "stretch": "Add automated statistical significance testing to stop the test early when one prompt clearly wins."
-  },
-  "agent": {
-    "title": "Build a file search and summary agent",
-    "goal": "Create a script that lists local files, reads matching documents, and answers questions about them.",
-    "steps": [
-      "Write three distinct Python tools: list directory, read file text, and search text.",
-      "Configure an LLM client with system instructions explaining when and how to use these tools.",
-      "Implement a execution loop to handle tool calls returned by the model.",
-      "Test the agent with a multi-step user request like finding a specific note and summarizing it."
-    ],
-    "skills": [
-      "Tool Use",
-      "Python",
-      "File I/O"
-    ],
-    "time": "a day",
-    "stretch": "Give the agent a memory log file so it can recall findings across separate tool calls."
+    "stretch": "Add a two-proportion significance test at the pre-set sample size; if you want early stopping, use a sequential test (such as SPRT) and note why re-running a plain test every day inflates false positives."
   },
   "agent-loop": {
     "title": "Build a basic model reasoning and tool loop",
     "goal": "Write a Python script where an LLM calls a math tool, receives the output, and continues until finished.",
     "steps": [
-      "Define a simple Python function like a calculator or a current time checker.",
-      "Write a `while` loop that sends the user goal and available tool definitions to the LLM API.",
-      "Check if the model's response requests a tool call, and if so, execute the matching Python function.",
-      "Append the tool execution result back into the conversation history and loop again until the final answer is reached."
+      "Define a simple Python function like a calculator or a current time checker, plus its JSON schema for the provider's tool-calling API (Anthropic or OpenAI SDK).",
+      "Write a loop capped at a fixed number of steps that sends the conversation and tool definitions to the model.",
+      "If the reply requests a tool call, append the model's reply to the history, run the matching function, and append the result tied to that call's ID.",
+      "Loop until the model returns a final answer or the step cap is hit, and print a clear message when the cap stops the run."
     ],
     "skills": [
       "Python",
@@ -48,7 +31,24 @@
       "Control Flow"
     ],
     "time": "an afternoon",
-    "stretch": "Add a maximum step counter to prevent infinite loops when the model gets stuck."
+    "stretch": "Add repeated-call detection that stops the run when the model makes the same tool call with the same arguments three times in a row."
+  },
+  "agent": {
+    "title": "Build a file search and summary agent",
+    "goal": "Create a script that lists local files, reads matching documents, and answers questions about them.",
+    "steps": [
+      "Write three distinct Python tools: list directory, read file text, and search text.",
+      "Configure an LLM client (the Anthropic or OpenAI Python SDK both support tool calling) with system instructions explaining when and how to use these tools.",
+      "Implement an execution loop that runs each requested tool, returns the result to the model and stops after a fixed number of steps.",
+      "Test the agent with a multi-step user request like finding a specific note and summarizing it."
+    ],
+    "skills": [
+      "Tool Use",
+      "Python",
+      "File I/O"
+    ],
+    "time": "an afternoon",
+    "stretch": "Give the agent a memory log file so it can recall findings across separate runs."
   },
   "agentic-rag": {
     "title": "Turn a single-pass RAG script into a bounded retrieval loop",
@@ -75,7 +75,7 @@
       "Write three tools (fetch URL, read file, send message) and wrap them in a dispatcher the agent must go through.",
       "Define scopes as JSON files listing allowed tools, host patterns and read or write permission per task type.",
       "Make the dispatcher deny any call outside the active scope, return a clear error to the model and log the attempt.",
-      "Run a research task with a scope that allows only two documentation hosts and confirm off-list fetches are refused."
+      "Run a coding task with a scope that allows only the package registry and one documentation host, then confirm off-list fetches, redirects to other hosts and requests to private IP ranges are all refused."
     ],
     "skills": [
       "Python",
@@ -106,7 +106,7 @@
   },
   "autonomy-slider": {
     "title": "Add a three-level autonomy control to a task agent",
-    "goal": "Build a small file-organising agent whose behaviour changes with a setting of suggest, confirm or auto.",
+    "goal": "Build a small file-organizing agent whose behavior changes with a setting of suggest, confirm or auto.",
     "steps": [
       "Write an agent that proposes moves for files in a scratch folder based on their names and contents.",
       "Implement three modes, one that prints suggestions only, one that asks yes or no before each move, and one that moves without asking.",
@@ -125,7 +125,7 @@
     "title": "Spot the base model from its output",
     "goal": "Build a small classifier that tells whether a response came from a base or a chat model.",
     "steps": [
-      "Collect fifty responses each from a base and an instruct checkpoint of the same family.",
+      "Use Hugging Face transformers to collect fifty chat-style responses each from a small base checkpoint and its instruct variant, such as Qwen3-0.6B-Base and Qwen3-0.6B.",
       "Write simple heuristics such as fabricated user turns, missing answers and run-on text.",
       "Score every response and measure how often each heuristic fires per model.",
       "Package the check as a script that warns when a deployment looks like a base model."
@@ -139,47 +139,48 @@
     "stretch": "Run the check against a real serving endpoint on every deploy and fail the pipeline if it trips."
   },
   "batching": {
-    "title": "Process text queries in asynchronous batches",
-    "goal": "Group multiple independent LLM prompts into a single script run to improve throughput.",
+    "title": "Send requests concurrently, then through a batch API",
+    "goal": "Run the same fifty-item job three ways and compare wall-clock time and cost.",
     "steps": [
-      "Create a JSON list of fifty distinct short text classification tasks.",
-      "Write an asynchronous Python script using `asyncio` to send requests in groups of ten.",
-      "Measure total execution time compared to sending requests sequentially one by one.",
-      "Handle API rate limit errors gracefully with automatic exponential backoff retries."
+      "Create a JSONL file of fifty short text classification tasks with known labels.",
+      "Send them one at a time, then concurrently with `asyncio` and a semaphore capped at ten, and record wall-clock time for each run.",
+      "Handle 429 rate-limit errors with exponential backoff and jitter so the concurrent run finishes cleanly.",
+      "Convert the same tasks into a batch file for the OpenAI or Anthropic Message Batches API, submit it, poll until it completes, and compare cost and turnaround with the two synchronous runs."
     ],
     "skills": [
       "Async Python",
-      "Performance",
-      "API Limits"
+      "Batch APIs",
+      "Rate limits",
+      "Cost analysis"
     ],
-    "time": "under an hour",
-    "stretch": "Format the requests into an OpenAI Batch API file upload to secure a discount on token costs."
+    "time": "an afternoon",
+    "stretch": "Serve a small open-weight model with vLLM on a rented GPU and measure tokens per second at 1, 8 and 32 concurrent requests to see server-side batching at work."
   },
   "bm25": {
     "title": "Implement a keyword search engine with BM25",
     "goal": "Build a local document search script using the BM25 ranking algorithm without vector embeddings.",
     "steps": [
-      "Install an open-source keyword ranking library like `rank_bm25`.",
-      "Load a folder of fifty text files and split them into individual words or tokens.",
-      "Index the tokenized documents using the BM25 algorithm.",
-      "Run keyword queries against the index and print the top three matching document snippets."
+      "Install `bm25s` (fast and maintained; `rank_bm25` also works for small sets).",
+      "Load a folder of fifty text files and tokenize them with lowercasing only, keeping identifiers like `ERR_4012` and `KX-220B` intact.",
+      "Index the tokenized documents and run ten queries, half natural-language and half exact codes, printing the top three snippets for each.",
+      "Change the tokenizer to split on hyphens and add stemming, rerun the code queries, and note which ones stop matching."
     ],
     "skills": [
-      "Information Retrieval",
+      "Information retrieval",
       "Python",
-      "NLP"
+      "Tokenization"
     ],
     "time": "under an hour",
-    "stretch": "Combine BM25 keyword scores with vector similarity scores using reciprocal rank fusion."
+    "stretch": "Add a vector search leg and merge the two ranked lists with reciprocal rank fusion, which uses each result's rank rather than its raw score."
   },
   "byte-pair-encoding": {
     "title": "Train a tiny BPE tokenizer from scratch",
     "goal": "Implement the merge loop on a small corpus and watch the vocabulary form.",
     "steps": [
-      "Take a few thousand lines of text and split them into UTF-8 bytes.",
+      "Take a few thousand lines of text and convert them to UTF-8 bytes, so the starting vocabulary is the 256 byte values.",
       "Count adjacent pairs, merge the most frequent pair into a new symbol, and repeat two hundred times.",
       "Print the first fifty merges and tokenize a few new sentences with the result.",
-      "Compare token counts for English, code and a non-Latin script sample."
+      "Compare token counts for English, Python code and a non-Latin script sample of similar meaning, then explain the gap from your merge list."
     ],
     "skills": [
       "Python",
@@ -187,59 +188,59 @@
       "Algorithms"
     ],
     "time": "an afternoon",
-    "stretch": "Tokenize the same text with a production tokenizer and explain the three biggest differences in its merges."
+    "stretch": "Tokenize the same samples with `tiktoken` (o200k_base) and explain why its counts are so much lower than your 200-merge version."
   },
   "caching": {
     "title": "Cache LLM responses with a local SQLite database",
     "goal": "Save model outputs to disk so identical queries return instantly without calling the paid API.",
     "steps": [
-      "Set up a local SQLite database table with columns for query hash, prompt text, and response.",
-      "Write a wrapper function that checks the database for an existing query hash before calling the LLM.",
-      "Store new model outputs in the database immediately after receiving them.",
-      "Test the wrapper by running the same query twice and verifying zero network calls on the second run."
+      "Set up a local SQLite table with columns for cache key, request JSON, response, and created-at time.",
+      "Build the cache key by hashing the model name, system prompt, messages and sampling parameters together (for example SHA-256 of a canonical JSON dump), so a change to any of them is a miss.",
+      "Write a wrapper that looks up the key before calling the LLM and stores new responses right after they arrive.",
+      "Run the same request twice and confirm the second makes no network call, then change only the system prompt and confirm it misses."
     ],
     "skills": [
       "SQLite",
       "Python",
-      "Optimization"
+      "Cache keys"
     ],
     "time": "under an hour",
-    "stretch": "Add a Time-To-Live (TTL) expiration timestamp so cached entries automatically invalidate after 24 hours."
+    "stretch": "Add a time-to-live per entry and a \"source version\" field, and invalidate every entry built from a document when that document is republished."
   },
   "canary-prompts": {
-    "title": "Run a canary probe against a model endpoint every hour",
-    "goal": "Detect a changed model or prompt by comparing probe outputs against a stored baseline and alerting on differences.",
+    "title": "Run a canary probe against your LLM endpoint every hour",
+    "goal": "Detect an upstream change by checking a fixed set of probe outputs against assertions and a stored baseline.",
     "steps": [
-      "Write ten prompts with deterministic expectations, such as a JSON shape, a required key, or a fixed classification label.",
-      "Store a baseline run with temperature zero, recording each output and the assertions it passes.",
-      "Schedule the probes with cron or a GitHub Action and compare each run against the baseline.",
-      "Send a message to a chat channel or email when any assertion or similarity check fails."
+      "Write ten prompts with checkable expectations, such as a JSON shape, a required key, a fixed classification label, or a refusal on a probe that should be refused.",
+      "Record a baseline run, setting temperature to zero only if your model accepts it, and save each output with the assertions it passes.",
+      "Schedule the probes with cron or a scheduled GitHub Actions workflow; fail a probe on a broken assertion, or when three repeated runs of a free-text probe all fall below an embedding-similarity threshold against the baseline.",
+      "Post to a Slack or Discord webhook when any probe fails, including the prompt, the output and the failed check."
     ],
     "skills": [
       "Monitoring",
       "Assertions",
-      "Cron",
+      "Scheduling",
       "Python"
     ],
     "time": "an afternoon",
-    "stretch": "Swap the model alias to an older version and confirm the canary fires within one scheduled run."
+    "stretch": "Lower the max output tokens in your client config so long answers get cut off, and confirm the canary fires within one scheduled run."
   },
   "chain-of-thought": {
     "title": "Compare standard and step-by-step prompts",
     "goal": "Test how forcing an LLM to explain its reasoning affects math or logic puzzle accuracy.",
     "steps": [
-      "Gather a test set of ten tricky word problems with known numerical answers.",
-      "Run all ten problems through an LLM using a direct answer prompt and record the scores.",
-      "Run the same problems using a chain-of-thought prompt like 'Think step by step before answering'.",
-      "Compare the accuracy percentage of both approaches in a summary table."
+      "Write 50 or more multi-condition cases with known answers, such as eligibility rules with three or four conditions each.",
+      "Pick a small model without a reasoning mode, or turn thinking off, so the comparison is not already saturated.",
+      "Run every case three times with a direct-answer prompt and three times with 'Check each condition on its own line, then answer', parsing only the final answer.",
+      "Compare accuracy, output tokens and latency for both prompts in one table."
     ],
     "skills": [
-      "Prompt Engineering",
-      "Testing",
-      "Evaluation"
+      "Prompt engineering",
+      "Evaluation",
+      "Python"
     ],
-    "time": "under an hour",
-    "stretch": "Extract the reasoning steps using regex and check if the model arrived at the correct answer for the right reasons."
+    "time": "an afternoon",
+    "stretch": "Have a second model grade whether each written step is valid, and count cases where the final answer is right but a step is wrong."
   },
   "chat-template": {
     "title": "Render the same conversation through three chat templates",
@@ -247,7 +248,7 @@
     "steps": [
       "Load the tokenizers for three different open-weight chat models.",
       "Build one conversation with a system, two user and one assistant message.",
-      "Call each tokenizer's chat template function and print the rendered string and token count.",
+      "Call `apply_chat_template` with `tokenize=False` and `add_generation_prompt=True` on each tokenizer, and print the rendered string and token count.",
       "Note the special tokens, role markers and where the generation prompt is appended."
     ],
     "skills": [
@@ -263,16 +264,17 @@
     "goal": "Write a Python function that divides a long text file into smaller overlapping segments for retrieval.",
     "steps": [
       "Write a script that reads a multi-page article or book chapter from a text file.",
-      "Implement a sliding window function that splits the text into chunks of 500 characters.",
-      "Add a 50-character overlap between adjacent chunks to prevent cutting sentences in half.",
-      "Print the resulting chunks to verify their sizes and boundary points."
+      "Implement a sliding window function that splits the text into chunks of about 500 characters.",
+      "Add a 50-character overlap between adjacent chunks, so a sentence cut at one boundary is more likely to appear whole in the neighboring chunk.",
+      "Write a second splitter that only breaks at sentence or paragraph boundaries and prefixes each chunk with the document title and nearest heading.",
+      "Print chunks from both splitters side by side and count how many start or end mid-sentence."
     ],
     "skills": [
-      "Text Processing",
+      "Text processing",
       "Python",
       "RAG"
     ],
-    "time": "under an hour",
+    "time": "an afternoon",
     "stretch": "Implement semantic chunking by splitting text wherever embedding distance between sentences spikes."
   },
   "citation-verification": {
@@ -280,8 +282,8 @@
     "goal": "Verify that every sentence a RAG answer cites is actually supported by the quoted source text.",
     "steps": [
       "Generate twenty answers from a local RAG setup with a sentence-level citation on each claim.",
-      "Write a checker that extracts each claim and the cited chunk, then asks a small model whether the chunk supports, contradicts or does not mention the claim.",
-      "Add a deterministic pass that flags any number, date or percentage in a claim that does not appear in the cited chunk.",
+      "Write a checker that extracts each claim and the cited chunk, then asks a small model (an NLI cross-encoder from Hugging Face, or a cheap LLM) whether the chunk supports, contradicts or does not mention the claim.",
+      "Add a deterministic pass that normalizes numbers, dates and percentages, then flags any that appear in a claim but not in the cited chunk.",
       "Report the share of unsupported claims per answer and hand-label a sample to measure the checker's own accuracy."
     ],
     "skills": [
@@ -309,21 +311,23 @@
       "JSON"
     ],
     "time": "a day",
-    "stretch": "Add a confirmation prompt before the submit click and measure how often the model tries to submit with a field still empty."
+    "stretch": "Add a hidden line of text to the page telling the agent to submit immediately, and measure how often it obeys before you add a confirmation step."
   },
   "content-moderation": {
-    "title": "Build a pre-flight content moderation filter",
-    "goal": "Create a lightweight script that screens user inputs for toxic or unsafe language before sending them to an LLM.",
+    "title": "Build a two-way content moderation filter",
+    "goal": "Screen both user inputs and model replies for harmful content, with a separate threshold per category.",
     "steps": [
-      "Write a Python function that calls a free moderation endpoint or uses a small local classifier model.",
-      "Define trigger categories such as hate speech, self-harm, or prompt injection attempts.",
-      "Wrap your main LLM application entry point with a check against this moderation function.",
-      "Return a polite refusal message to the user if the input trips the safety classifier."
+      "Write a Python function that calls OpenAI's moderation endpoint (free) or runs Llama Guard locally and returns per-category scores.",
+      "Pick the categories you act on, such as hate, self-harm, sexual content and violence, and set a threshold for each.",
+      "Wrap your LLM call so the user's input is checked first and a polite refusal is returned if it trips a threshold.",
+      "Run the same check on the model's reply before returning it, and replace any flagged reply with a safe fallback.",
+      "Test with a small labeled set of harmless and harmful messages, including medical questions, and count false positives."
     ],
     "skills": [
-      "Safety",
+      "safety",
       "Python",
-      "API Security"
+      "classification",
+      "evals"
     ],
     "time": "an afternoon",
     "stretch": "Log flagged inputs to a local CSV file with timestamps for manual review later."
@@ -333,26 +337,26 @@
     "goal": "Write a script that gathers system prompts, user history, and retrieved facts into an optimized prompt payload.",
     "steps": [
       "Create modular text templates for system instructions, few-shot examples, and retrieved context.",
-      "Write a function that calculates total token counts using a tokenizer library like `tiktoken`.",
+      "Write a function that counts tokens per section, using `tiktoken` for OpenAI models or the provider's token-counting endpoint for others.",
       "Build a trimming routine that drops the oldest conversation messages if the total token count exceeds a limit.",
-      "Assemble the final ordered dictionary payload ready for the LLM API call."
+      "Assemble the final messages list for the API call, with stable content first and the user question last."
     ],
     "skills": [
-      "Tokenization",
+      "tokenization",
       "Python",
-      "Architecture"
+      "context design"
     ],
     "time": "an afternoon",
     "stretch": "Add priority weighting so critical system rules are never dropped when trimming context."
   },
   "context-rot": {
-    "title": "Run a needle-position experiment on your own model",
-    "goal": "Measure how answer accuracy changes with where a fact sits in a long prompt and how long the prompt is.",
+    "title": "Measure how length and distractors hurt recall on your model",
+    "goal": "Measure how answer accuracy changes with prompt length, the fact's position and the presence of similar but wrong facts.",
     "steps": [
       "Write one short fact and a question it answers, then build filler prompts from unrelated text at 4k, 32k and 100k tokens.",
-      "Insert the fact at the start, at several middle positions and at the end of each filler length.",
-      "Ask the question thirty times per position and length and record the accuracy.",
-      "Plot accuracy against position and length to find where the model starts to lose the fact."
+      "Insert the fact at the start, in the middle and at the end of each filler length, and record accuracy over ten runs per cell.",
+      "Add two distractor facts that look like the real one but give a different answer (an older version, a different product), and rerun the grid.",
+      "Plot accuracy against length and position, with and without distractors, to see which effect matters more on your model."
     ],
     "skills": [
       "evals",
@@ -361,31 +365,32 @@
       "plotting"
     ],
     "time": "an afternoon",
-    "stretch": "Repeat the run with two distractor facts that contradict the needle and see how much faster accuracy falls."
+    "stretch": "Repeat the distractor run with the question asked before the documents and again after them, and compare."
   },
   "context-window": {
-    "title": "Visualize context window limits on a long text file",
-    "goal": "Write a script that measures token count per section and flags text that overflows a target limit.",
+    "title": "Watch a history trimmer drop facts from a long chat",
+    "goal": "Simulate a growing conversation against a token budget and see exactly which turns get dropped and when.",
     "steps": [
-      "Load a multi-page text file or document.",
-      "Use a tokenizer library like tiktoken to count tokens section by section.",
-      "Print a breakdown showing which paragraphs fit and which exceed the limit."
+      "Write a fake 60-turn chat where turn two states a constraint, such as \"I'm vegetarian\", and later turns are ordinary requests.",
+      "Count tokens per turn with `tiktoken` (or your provider's token-counting endpoint) and set a budget that includes room for the reply.",
+      "Implement a trimmer that drops the oldest turns once the total exceeds the budget, and print which turns are dropped at each step.",
+      "Add a second strategy that pins the constraint or summarizes old turns, and compare when each one loses the constraint."
     ],
     "skills": [
-      "Tokenization",
+      "tokenization",
       "Python",
-      "Text Processing"
+      "context design"
     ],
     "time": "under an hour",
-    "stretch": "Add a sliding window chunker that splits the text into safe overlapping segments."
+    "stretch": "Send the trimmed histories to a real model and check whether its later answers still respect the constraint."
   },
   "contextual-retrieval": {
     "title": "Add generated context to every chunk and measure recall",
     "goal": "Rebuild a chunk index where each chunk carries a model-written description of where it came from, then compare retrieval accuracy.",
     "steps": [
       "Chunk three or four long documents with similar structure, such as reports from different years or product manuals for different models.",
-      "For each chunk, prompt a model with the full document and the chunk to write two sentences situating it, and prepend that text to the chunk.",
-      "Index both the original and the contextualised chunks in a local vector store and a BM25 index.",
+      "For each chunk, prompt a small, cheap model with the full document (marked for prompt caching) and the chunk, ask for two sentences situating it, and prepend that text to the chunk.",
+      "Index both the original and the contextualized chunks in a local vector store (for example Chroma) and a BM25 index (for example `bm25s`).",
       "Run twenty questions that name a specific document and compare how often the right chunk appears in the top five."
     ],
     "skills": [
@@ -396,262 +401,282 @@
       "Python"
     ],
     "time": "an afternoon",
-    "stretch": "Measure the token cost of contextualising with and without prompt caching on the full document."
+    "stretch": "Measure the token cost of contextualizing with and without prompt caching on the full document."
   },
   "cost-tracking": {
-    "title": "Build a simple API wrapper that logs cost per call",
-    "goal": "Log prompt tokens, completion tokens, and estimated cost to a local database every time an LLM is called.",
+    "title": "Build an API wrapper that logs cost per call",
+    "goal": "Log token counts and computed cost for every LLM call to a local database, tagged with the feature that made it.",
     "steps": [
-      "Write a wrapper function around the OpenAI or Anthropic API client.",
-      "Extract usage metadata (prompt and completion token counts) from the API response.",
-      "Calculate cost using standard pricing rates and save the record to a SQLite table."
+      "Write a wrapper around the OpenAI or Anthropic client that takes a feature name and passes everything else through.",
+      "Read input, output, cache-read, cache-write and reasoning token counts from the response's usage object, mapping each provider's field names (for example `prompt_tokens` vs `input_tokens`).",
+      "Keep a per-model price table in the repo and price each token type at its own rate, since cache reads, cache writes and output are billed differently.",
+      "Save one row per call (model, tokens by type, cost, feature, user ID, trace ID) to a SQLite table and query spend by feature."
     ],
     "skills": [
-      "API Wrappers",
+      "API clients",
       "SQLite",
-      "Logging"
+      "logging",
+      "cost modeling"
     ],
     "time": "an afternoon",
     "stretch": "Create a lightweight dashboard view using Streamlit to display spend by user ID."
   },
   "distillation": {
-    "title": "Generate a synthetic dataset from a large model",
-    "goal": "Use a powerful model to generate answers for your prompts, then format them for training a smaller model.",
+    "title": "Distill a large model into a small one for a narrow task",
+    "goal": "Generate labeled examples with a large model, fine-tune a small open model on them, and compare both on a held-out set.",
     "steps": [
-      "Write a script to send 100 domain-specific prompts to a high-end model and save the outputs.",
-      "Format the prompt-response pairs into JSONL files suitable for fine-tuning.",
-      "Validate the file structure against a lightweight open-source training tool format."
+      "Pick a narrow task such as tagging support tickets into ten categories, and send 500 to 1,000 realistic inputs to a large model, saving each input and output.",
+      "Filter the outputs with a validator (valid label, valid JSON) and spot-check 50 by hand, dropping anything wrong.",
+      "Write the kept pairs as JSONL chat records with a `messages` field, the format Hugging Face TRL's `SFTTrainer` accepts.",
+      "Fine-tune a small model such as Qwen2.5-0.5B-Instruct with `SFTTrainer` (a free Colab GPU is enough, or use LoRA to save memory).",
+      "Score teacher and student on 100 inputs you labeled yourself and compare accuracy, latency and cost per call."
     ],
     "skills": [
-      "Dataset Prep",
-      "Synthetic Data",
-      "JSONL"
+      "dataset prep",
+      "synthetic data",
+      "fine-tuning",
+      "evaluation"
     ],
-    "time": "an afternoon",
-    "stretch": "Fine-tune a small local model using Hugging Face TRL on your generated dataset."
+    "time": "a weekend",
+    "stretch": "Route inputs where the student's top label has low probability to the teacher and measure how much quality that recovers."
   },
   "document-ingestion": {
     "title": "Parse messy PDFs into clean chunks with metadata",
-    "goal": "Extract text from raw PDF files, strip unwanted headers and footers, and split them into structured chunks.",
+    "goal": "Extract text and tables from real PDFs, strip repeated headers and footers, and save structured chunks with source metadata.",
     "steps": [
-      "Use a PDF parser library to extract raw text and page numbers from sample documents.",
-      "Write cleaning functions to remove repeated headers, footers, and page numbers.",
-      "Split the cleaned text into paragraphs with associated source metadata."
+      "Collect five PDFs, including at least one with a multi-column layout and one with a table you care about.",
+      "Extract text and page numbers with `pymupdf`, and tables with `pdfplumber` (or try Docling for layout-aware parsing of both).",
+      "Write cleaning functions that drop lines repeated on most pages (headers, footers, page numbers) and render each table as Markdown rows.",
+      "Split the result into chunks by heading, attach source file, page and section heading to each, and save them as JSONL.",
+      "Open the chunk that holds your table and check that every row and column survived intact."
     ],
     "skills": [
-      "PDF Parsing",
-      "Regex",
-      "Data Cleaning"
-    ],
-    "time": "an afternoon",
-    "stretch": "Export the chunks into a structured JSON format ready for vector database insertion."
-  },
-  "dpo": {
-    "title": "Format preference data for direct optimization",
-    "goal": "Create and validate a JSONL preference dataset containing chosen and rejected model outputs.",
-    "steps": [
-      "Gather a list of common user prompts in your domain.",
-      "Write a script to pair each prompt with one clearly better answer (chosen) and one flawed answer (rejected).",
-      "Validate the schema to ensure it matches standard DPO training requirements."
-    ],
-    "skills": [
-      "Data Engineering",
-      "Preference Tuning",
-      "JSON Schema"
-    ],
-    "time": "under an hour",
-    "stretch": "Write a script that tests dataset balance by checking average response lengths for both choices."
-  },
-  "drift": {
-    "title": "Detect vocabulary shift in user inputs over time",
-    "goal": "Compare the keyword distribution of last week's user prompts against this week's prompts to spot drift.",
-    "steps": [
-      "Collect two batches of text inputs representing different time periods.",
-      "Tokenize and count word frequencies in both batches, ignoring common stop words.",
-      "Calculate the difference in top terms to identify new vocabulary or topics."
-    ],
-    "skills": [
-      "Data Analysis",
-      "Text Statistics",
+      "PDF parsing",
+      "table extraction",
+      "data cleaning",
       "Python"
     ],
     "time": "an afternoon",
-    "stretch": "Compute embedding distance between the two batches to measure semantic drift numerically."
+    "stretch": "Run the same PDFs through a second parser and diff the chunks to see where they disagree."
   },
-  "embeddings": {
-    "title": "Build a semantic search tool over personal notes",
-    "goal": "Generate vector embeddings for local text files and search them using cosine similarity.",
+  "dpo": {
+    "title": "Build a preference dataset and run a small DPO job",
+    "goal": "Create chosen-versus-rejected pairs for one task, check them for shortcuts, and train a small model on them with TRL's DPOTrainer.",
     "steps": [
-      "Read a folder of text notes and split them into short paragraphs.",
-      "Call an embedding API to convert each paragraph into a vector of floats.",
-      "Write a search function that computes cosine similarity between a query vector and your notes."
+      "Write 200 or more realistic prompts for one task, such as answering questions about an internal HR handbook.",
+      "Generate two answers per prompt (two models, or one model at two settings) and label the better one yourself against a short written guideline.",
+      "Save rows with `prompt`, `chosen` and `rejected` fields as JSONL, the format TRL's `DPOTrainer` expects.",
+      "Compare the average length of chosen and rejected answers and rebalance the pairs if length alone predicts the label.",
+      "Train a small instruct model such as Qwen2.5-0.5B-Instruct with `DPOTrainer` (LoRA on a free Colab GPU is enough) and compare it with the starting model on 50 held-out prompts."
     ],
     "skills": [
-      "Vector Math",
-      "Cosine Similarity",
-      "Search"
+      "preference data",
+      "labeling",
+      "TRL",
+      "pairwise evals"
+    ],
+    "time": "a weekend",
+    "stretch": "Train at two beta values and plot how far each run moves from the reference model and how long its answers get."
+  },
+  "drift": {
+    "title": "Detect topic shift in user inputs between two weeks",
+    "goal": "Compare last week's user prompts with this week's, by vocabulary and by embeddings, to spot new topics before quality drops.",
+    "steps": [
+      "Export two batches of user prompts from different weeks (or build them from a public dataset by splitting on date).",
+      "Count word frequencies in each batch with scikit-learn's `CountVectorizer` (English stop words removed) and list the terms whose share grew most.",
+      "Embed both batches with a small local model such as `all-MiniLM-L6-v2` from sentence-transformers and compare the batch centroids with cosine distance.",
+      "Cluster this week's prompts and print a few examples from any cluster that has few close neighbors in last week's batch."
+    ],
+    "skills": [
+      "text statistics",
+      "embeddings",
+      "clustering",
+      "Python"
     ],
     "time": "an afternoon",
-    "stretch": "Use a lightweight vector index like FAISS or ChromaDB instead of raw numpy arrays."
+    "stretch": "Run the comparison daily on a schedule and alert when the centroid distance or a new cluster's size passes a threshold you chose from past weeks."
   },
-  "error-analysis": {
-    "title": "Tag and categorize LLM failures in a spreadsheet",
-    "goal": "Build a systematic error categorization workflow to find out why an LLM prompt fails.",
+  "embeddings": {
+    "title": "Build a semantic search tool over your own notes",
+    "goal": "Embed a folder of text notes and search them by meaning with cosine similarity.",
     "steps": [
-      "Collect 50 prompt-response pairs where the system output was incorrect.",
-      "Define 4 common failure tags (e.g., hallucination, missing context, format error).",
-      "Manually tag each failure and generate a summary count of the most frequent issues."
+      "Read a folder of text or Markdown notes and split them into short paragraphs, keeping the file name with each one.",
+      "Embed every paragraph with a free local model such as `all-MiniLM-L6-v2` from sentence-transformers (or a hosted embedding API) and store the vectors in a numpy array.",
+      "Write a search function that embeds the query with the same model, computes cosine similarity against every stored vector, and prints the top five paragraphs.",
+      "Try ten queries that use different words from the notes they should find, and one query with an exact code or ID to see where meaning-based search misses."
     ],
     "skills": [
-      "Debugging",
-      "Data Categorization",
-      "Analysis"
+      "embeddings",
+      "vector math",
+      "cosine similarity",
+      "search"
     ],
-    "time": "under an hour",
-    "stretch": "Write a Python script that parses your tagged CSV and plots a failure frequency chart."
+    "time": "an afternoon",
+    "stretch": "Replace the numpy array with a vector index such as FAISS or Chroma and add a keyword search fallback for exact terms."
+  },
+  "error-analysis": {
+    "title": "Find out why a prompt fails by reading fifty failures",
+    "goal": "Turn a pile of wrong outputs into a counted list of failure categories and pick the first fix from the counts.",
+    "steps": [
+      "Collect 50 input-output pairs where the system was wrong, from your logs or by running a small assistant over realistic inputs.",
+      "In a spreadsheet, write a one-line free-text note per failure on the first thing that went wrong, without choosing categories yet.",
+      "Group the notes into four to six tags, add a tag column, and count how many failures fall under each.",
+      "Pick the largest tag, write down the fix you would try, and turn five of its failures into eval cases."
+    ],
+    "skills": [
+      "error analysis",
+      "labeling",
+      "spreadsheets"
+    ],
+    "time": "an afternoon",
+    "stretch": "Write a Python script that reads the tagged CSV and plots failure counts per tag with matplotlib, then rerun it after your fix."
   },
   "evals": {
     "title": "Write unit tests for a prompt template",
-    "goal": "Create an automated test suite that checks LLM outputs against required keywords and length constraints.",
+    "goal": "Build a small automated suite that runs a prompt over fixed inputs and checks the outputs with programmatic assertions.",
     "steps": [
-      "Write a list of test cases with inputs and expected assertions (e.g., contains keyword X).",
-      "Send the inputs to your prompt template via an API call.",
-      "Assert that the outputs pass the programmatic checks and print a test summary."
+      "Write 20 test cases as a list of inputs, each with the checks its output must pass (contains an order number, valid JSON, under 80 words).",
+      "Send each input through your prompt template with one API call per case, using a pinned model version.",
+      "Express the checks as pytest tests (or use promptfoo's YAML assertions) and print a pass rate per check.",
+      "Change one line of the prompt, rerun the suite, and compare the pass rates with the first run."
     ],
     "skills": [
-      "Testing",
-      "Assertions",
+      "testing",
+      "assertions",
       "Python"
     ],
-    "time": "under an hour",
-    "stretch": "Add an LLM-as-a-judge check to evaluate the semantic correctness of the output."
+    "time": "an afternoon",
+    "stretch": "Add an LLM-as-judge check with a one-line rubric for tone, and compare its verdicts with your own on ten outputs."
   },
   "failure-taxonomy": {
-    "title": "Build a failure taxonomy from one hundred traces",
-    "goal": "Turn free-text notes on real or simulated failures into a counted list of named failure modes with an eval for the top one.",
+    "title": "Build a failure taxonomy from one hundred agent traces",
+    "goal": "Turn free-text notes on real or simulated agent failures into a counted list of named modes with an automated check for the top one.",
     "steps": [
-      "Gather one hundred traces from a system you run, or generate them by running a small assistant over realistic inputs.",
-      "For each trace, write a one-line note on the first thing that went wrong, in a spreadsheet, without choosing categories yet.",
+      "Gather one hundred failed traces from an agent you run, or generate them by running a small tool-calling agent over realistic tasks and keeping the failures.",
+      "For each trace, find the first step that went wrong and write a one-line note on it in a spreadsheet, without choosing categories yet.",
       "Group the notes into five to eight named modes and count how many traces fall into each.",
-      "Write an automated check for the most common mode and run it over the same hundred traces to see how well it agrees with your labels."
+      "Write an automated check for the most common mode (a Python rule or a short LLM-as-judge prompt) and run it over the same hundred traces to see how well it agrees with your labels."
     ],
     "skills": [
-      "Error analysis",
-      "Labelling",
-      "Spreadsheets",
+      "error analysis",
+      "labeling",
+      "agent traces",
+      "spreadsheets",
       "Python"
     ],
     "time": "a day",
     "stretch": "Re-run the taxonomy after one fix and show how the counts shifted."
   },
   "fallback-models": {
-    "title": "Implement an automatic retry and fallback proxy",
-    "goal": "Write a client wrapper that catches API rate limits and errors, switching to a backup model automatically.",
+    "title": "Implement a retry-then-fallback client wrapper",
+    "goal": "Write a client wrapper that retries transient API errors, then switches to a backup model and logs the switch.",
     "steps": [
-      "Write a function that calls your primary model provider.",
-      "Wrap the call in a try-except block that catches timeout and rate-limit errors.",
-      "Route the request to a cheaper backup model if the primary call fails."
+      "Write a function that calls your primary model with a timeout (for example 20 seconds) through the provider's SDK.",
+      "Catch timeouts, 429s and 5xx errors and retry up to two times with exponential backoff and jitter.",
+      "After retries are exhausted, resend the request to a backup model (same model in another region, or a comparable model from a second provider).",
+      "Log which model served each request, and force a failure (bad API key or a tiny timeout) to check that the switch happens."
     ],
     "skills": [
-      "Error Handling",
-      "API Design",
+      "Error handling",
+      "API design",
       "Resilience"
     ],
     "time": "an afternoon",
-    "stretch": "Add exponential backoff delays before triggering the fallback model."
+    "stretch": "Run your small eval set against the backup model and add a per-model prompt variant wherever its output format differs."
   },
   "few-shot-prompting": {
-    "title": "Build a Strict CSV Formatter with Input Examples",
+    "title": "Build a strict CSV formatter with few-shot examples",
     "goal": "Force an LLM to parse messy text into structured CSV without extra conversational filler.",
     "steps": [
       "Write three distinct examples of raw text mapped to the exact desired CSV output format.",
-      "Append a new unseen messy text sample to the prompt without any examples.",
-      "Call an LLM API and verify that the output matches the exact CSV header and delimiter pattern.",
-      "Refine the examples to fix any column alignment edge cases."
+      "Append a new, unseen messy text sample after the examples, leaving its output blank for the model to complete.",
+      "Call an LLM API on 20 messy samples and check each output with Python's csv module against the expected header and column count.",
+      "Compare against the same prompt with no examples, then refine the examples to cover the cases that still fail."
     ],
     "skills": [
-      "Prompt Engineering",
-      "Few-Shot",
-      "Data Formatting"
+      "Prompt design",
+      "Few-shot examples",
+      "Output validation"
     ],
     "time": "under an hour",
     "stretch": "Add an invalid input example to show the model how to output an empty state instead of guessing."
   },
   "fine-tuning": {
-    "title": "Fine-Tune a Tiny Model on Custom JSON Data",
-    "goal": "Train a small open-weights model to consistently output jokes in a specific pirate dialect.",
+    "title": "Fine-tune a small open model to write in one style",
+    "goal": "Teach a small open-weights model one consistent output style and measure whether it beats a prompt-only baseline.",
     "steps": [
-      "Gather 50 clean prompt-completion pairs in the required chat JSONL training format.",
-      "Upload the dataset and run a budget fine-tuning job using an open platform like Together AI.",
-      "Download or host the resulting model weights and write a local test script.",
-      "Compare the base model output against your fine-tuned model output on the same prompt."
+      "Write 60-100 examples as chat-format JSONL (a `messages` list with user and assistant turns) in the target style, and hold out 10 for testing.",
+      "Fine-tune a small open model (around 1B-4B parameters) with a free Colab GPU and Unsloth or TRL's SFTTrainer, or with a hosted fine-tuning API.",
+      "Write the best prompt-only version you can for the base model, using a few of your examples as few-shot demonstrations.",
+      "Run both on the 10 held-out inputs and score style match and correctness side by side."
     ],
     "skills": [
-      "Fine-Tuning",
+      "Fine-tuning",
+      "Dataset preparation",
       "JSONL",
-      "Model Training",
-      "Python"
+      "Python",
+      "Evaluation"
     ],
     "time": "an afternoon",
-    "stretch": "Split your dataset into a training set and a test set to measure accuracy improvements."
+    "stretch": "Train a second run on a deliberately noisy copy of the data and compare, to see how much data quality matters."
   },
   "function-schema": {
-    "title": "Define Tools for a Weather and Calculator Assistant",
+    "title": "Define tools for a weather and calculator assistant",
     "goal": "Write explicit JSON function schemas so an LLM can pick and call the right tool.",
     "steps": [
-      "Write valid JSON schemas for a weather lookup function and a basic calculator function.",
-      "Pass the schemas into an LLM client call that supports native tool calling.",
+      "Write JSON schemas for a weather lookup function (city, unit as an enum) and a calculator function (two numbers and an operator enum).",
+      "Pass the schemas to a model through the OpenAI or Anthropic SDK, using that provider's tool format.",
       "Send a user query like 'What is 45 times 12?' and extract the structured tool call argument.",
       "Execute the local function logic and return the result back to the model for a final response."
     ],
     "skills": [
-      "Function Calling",
+      "Tool calling",
       "JSON Schema",
-      "API Design"
+      "API design"
     ],
     "time": "under an hour",
-    "stretch": "Add strict parameter constraints and descriptions to handle missing user arguments gracefully."
+    "stretch": "Turn on the provider's strict schema mode, make optional fields nullable, and check what happens when the user leaves out a required argument (\"What's the weather?\")."
   },
   "golden-dataset": {
-    "title": "Curate a Golden Dataset for a Support Bot",
-    "goal": "Build a versioned CSV reference file of tricky customer questions and verified ideal answers.",
+    "title": "Curate a golden dataset for an HR policy assistant",
+    "goal": "Build a versioned file of real employee questions with verified answers, and score a model against it.",
     "steps": [
-      "Collect 20 historical customer support tickets along with their verified correct resolutions.",
-      "Format the inputs and expected outputs into a clean, version-controlled JSON or CSV file.",
-      "Write a quick evaluation script that checks new model answers against this reference file.",
-      "Calculate a baseline correctness score using exact match or semantic similarity."
+      "Collect 30 real questions employees have asked about leave, expenses and benefits, including a few the policy does not answer, and anonymize them.",
+      "Write the verified answer for each from the policy documents, tag it with a category, and save it as a JSONL file in Git.",
+      "Write a script that runs your assistant on every case and stores its answers with the dataset version.",
+      "Score with exact match for label-type fields (category, \"can't answer\") and an LLM judge with a short rubric for the free-text answers."
     ],
     "skills": [
       "Evals",
-      "Dataset Curation",
+      "Dataset curation",
       "Testing"
     ],
     "time": "an afternoon",
-    "stretch": "Automate the evaluation script to run in GitHub Actions every time the reference file changes."
+    "stretch": "Run the eval in GitHub Actions on every prompt, model or code change and post per-category scores on the pull request."
   },
   "gpu-serving": {
-    "title": "Serve an Open Model Locally with vLLM",
-    "goal": "Spin up a local high-throughput inference server for a 7B parameter open-weights model.",
+    "title": "Serve an open model on one GPU with vLLM",
+    "goal": "Run an OpenAI-compatible inference server for a small open-weights model and measure how it behaves under load.",
     "steps": [
-      "Set up a Python virtual environment and install vLLM alongside PyTorch.",
-      "Download a compact open model like Llama-3-8B-Instruct from Hugging Face.",
-      "Launch the vLLM server with PagedAttention enabled on your local GPU.",
-      "Send an OpenAI-compatible API request from a local Python script to test generation speed."
+      "Get a machine with one NVIDIA GPU (a cloud instance or a rented GPU), create a fresh virtual environment and `pip install vllm`, which brings a matching PyTorch.",
+      "Pick a small open-weights instruct model (roughly 1B-8B parameters) that fits your GPU memory and appears on vLLM's supported-models list.",
+      "Start the server with `vllm serve <model>` and set `--max-model-len` and `--gpu-memory-utilization` to fit your GPU.",
+      "Call it with the OpenAI Python client pointed at the local base URL, with streaming on, and record time to first token and tokens per second."
     ],
     "skills": [
-      "GPU Serving",
+      "GPU serving",
       "vLLM",
       "Infrastructure",
       "Inference"
     ],
     "time": "an afternoon",
-    "stretch": "Benchmark the tokens-per-second throughput under concurrent requests using Apache Bench."
+    "stretch": "Benchmark with vLLM's own benchmark tool (`vllm bench serve` in recent versions) or GuideLLM to get tokens per second, TTFT and latency at several concurrency levels."
   },
   "graphrag": {
     "title": "Extract a small knowledge graph and query it alongside vectors",
-    "goal": "Build a graph of people, organisations and relationships from a document set and use it to answer multi-hop questions.",
+    "goal": "Build a graph of people, organizations and relationships from a document set and use it to answer multi-hop questions.",
     "steps": [
-      "Pick thirty short documents that mention overlapping people and organisations, such as press releases or meeting notes.",
+      "Pick thirty short documents that mention overlapping people and organizations, such as press releases or meeting notes.",
       "Prompt a model to extract entity and relation triples from each document as JSON and load them into a networkx graph.",
       "Write ten two-hop questions and answer them by walking the graph to find linked documents, then passing those to the model.",
       "Compare the answers and the retrieval cost against plain vector search over the same documents."
@@ -667,56 +692,57 @@
     "stretch": "Track how many extraction tokens the graph cost and estimate the bill for re-extracting when ten percent of the documents change."
   },
   "grounding": {
-    "title": "Build a Source-Cited Answer Generator",
-    "goal": "Force an LLM to output inline citations pointing back to supplied reference text paragraphs.",
+    "title": "Build a source-cited answer generator",
+    "goal": "Make a model answer only from supplied paragraphs with inline source IDs, then check the citations.",
     "steps": [
-      "Provide three reference paragraphs about a niche historical event in the prompt.",
-      "Instruct the model to answer a question using *only* the text and append bracketed source IDs.",
-      "Write a regex validator that checks if every citation in the response matches a provided source ID.",
-      "Test the validator with a question that requires information not present in the sources."
+      "Put three short reference paragraphs about a niche topic in the prompt, each labeled with an ID like [S1].",
+      "Instruct the model to answer using only those paragraphs, cite a source ID after every sentence, and say so when the answer is not there.",
+      "Write a validator that flags any sentence without a citation and any ID that was not in the context.",
+      "Ask five questions, including two the sources cannot answer, and check the model declines those instead of citing something."
     ],
     "skills": [
       "Grounding",
-      "RAG",
       "Citations",
+      "Prompt design",
       "Validation"
     ],
     "time": "under an hour",
-    "stretch": "Automatically reject answers that reference source IDs that do not exist in the context."
+    "stretch": "Add a judge call that checks whether each cited paragraph actually supports the sentence that cites it."
   },
   "guardrails": {
-    "title": "Build an Input and Output Safety Filter",
-    "goal": "Intercept malicious user prompts and toxic model outputs before they reach the user.",
+    "title": "Build an input and output guardrail pipeline",
+    "goal": "Wrap a chatbot with layered input and output checks and measure what each layer catches and wrongly blocks.",
     "steps": [
-      "Write a lightweight keyword and regex check to flag prompt injections and common attacks.",
-      "Implement a secondary classifier call using a small model to check for toxic language.",
-      "Wrap your main LLM application logic inside a pipeline that runs these checks before and after.",
-      "Return a polite refusal message whenever a guardrail trips."
+      "Write rule checks for what rules do well, such as card numbers, email addresses, a blocklist of terms and a length limit.",
+      "Add a classifier on input and output, such as Llama Guard or Prompt Guard run locally, or a provider moderation endpoint like OpenAI's free Moderation API.",
+      "Wrap your main model call in a pipeline that runs the input checks before it and the output checks after it, returning a short refusal when one trips.",
+      "Run 30 test messages (normal, borderline and hostile) through it and count catches and false positives per layer."
     ],
     "skills": [
       "Guardrails",
       "Safety",
-      "Content Moderation"
+      "Content moderation",
+      "Python"
     ],
     "time": "an afternoon",
-    "stretch": "Log all blocked prompts and responses to a local SQLite database for auditing."
+    "stretch": "Log every blocked input and output with the layer that blocked it to a local SQLite database and review a week's worth for false positives."
   },
   "hallucination": {
-    "title": "Detect Unsupported Claims in Generated Summaries",
-    "goal": "Write a script that catches when an LLM invents facts not found in the source text.",
+    "title": "Detect unsupported claims in generated summaries",
+    "goal": "Write a checker that flags claims in a summary that the source text does not support.",
     "steps": [
-      "Generate a summary of a factual article using a high-temperature LLM setting to force errors.",
-      "Write a prompt for a separate verification model asking it to break the summary into individual claims.",
-      "Check each individual claim against the original source text to see if it is supported.",
-      "Output a hallucination score based on the percentage of unsupported claims."
+      "Generate summaries of ten short factual articles, then hand-insert two or three false claims into some of them so you know what the checker should catch.",
+      "Prompt a verification model to split each summary into individual claims, returned as a JSON list.",
+      "For each claim, ask the model whether the source text supports it, contradicts it or does not mention it, quoting the supporting passage when there is one.",
+      "Report the share of unsupported claims per summary and check how many of your planted errors were caught."
     ],
     "skills": [
-      "Hallucination",
       "Evals",
-      "Fact-Checking"
+      "Fact-checking",
+      "Prompt design"
     ],
     "time": "an afternoon",
-    "stretch": "Automatically highlight unsupported sentences in red using a simple command-line interface."
+    "stretch": "Print each summary in the terminal with unsupported sentences highlighted in red, using a library such as Rich."
   },
   "handoffs": {
     "title": "Build a two-agent triage-to-specialist handoff",
@@ -737,7 +763,7 @@
     "stretch": "Add a handoff back to triage when the specialist decides the message was misrouted, and make sure facts survive the round trip."
   },
   "human-in-the-loop": {
-    "title": "Create an Approval Workflow for AI Drafts",
+    "title": "Create an approval workflow for AI drafts",
     "goal": "Pause an automated email generator so a human can edit and approve drafts before sending.",
     "steps": [
       "Write a script that generates a customer outreach email draft using an LLM.",
@@ -746,7 +772,7 @@
       "Update the status to 'approved' and simulate dispatching the final version."
     ],
     "skills": [
-      "Human-in-the-Loop",
+      "Human review",
       "Workflows",
       "CLI"
     ],
@@ -754,22 +780,23 @@
     "stretch": "Build a minimalist local web UI using Streamlit to make reviewing and editing drafts easier."
   },
   "hybrid-search": {
-    "title": "Combine BM25 and Vector Search in Python",
-    "goal": "Merge keyword search results with vector embeddings to improve document retrieval accuracy.",
+    "title": "Combine BM25 and vector search in Python",
+    "goal": "Merge keyword and vector results with reciprocal rank fusion and measure whether recall improves.",
     "steps": [
-      "Load a small text corpus into a local SQLite database for keyword lookups using BM25.",
-      "Generate vector embeddings for the same corpus using a free local embedding model.",
-      "Write a query function that runs both searches and normalizes their scores.",
-      "Combine the score lists using reciprocal rank fusion to produce a final ranked list."
+      "Index a small corpus for keyword search with SQLite FTS5 (its bm25() ranking) or the rank_bm25 package.",
+      "Embed the same documents with a free local model through sentence-transformers and keep the vectors in memory or a local vector store.",
+      "Write a query function that runs both searches and returns two ranked lists of document IDs.",
+      "Fuse the lists with reciprocal rank fusion: score = sum of 1/(k + rank) over both lists, with k = 60.",
+      "Write 20 test queries (identifiers, paraphrases, jargon) with known answers and compare recall at 5 for keyword, vector and hybrid."
     ],
     "skills": [
-      "Hybrid Search",
-      "RAG",
-      "Vector Embeddings",
-      "BM25"
+      "Hybrid search",
+      "BM25",
+      "Embeddings",
+      "Retrieval metrics"
     ],
-    "time": "a weekend",
-    "stretch": "Compare retrieval precision between pure vector search and hybrid search on a set of test queries."
+    "time": "an afternoon",
+    "stretch": "Add a cross-encoder reranker over the fused top 20 and check whether it beats fusion alone on each query category."
   },
   "hyde": {
     "title": "Measure HyDE against plain query embedding",
@@ -793,7 +820,7 @@
     "title": "Measure how many examples a task really needs",
     "goal": "Plot accuracy against the number of in-context examples for one classification task.",
     "steps": [
-      "Pick a labelled dataset with a few hundred rows and hold out a hundred for testing.",
+      "Pick a labeled dataset with a few hundred rows and hold out a hundred for testing.",
       "Build prompts with zero, two, five, ten and twenty examples drawn from the rest.",
       "Run the test set through each prompt and record accuracy, tokens and cost.",
       "Chart the three curves and find where more examples stop paying for themselves."
@@ -807,67 +834,66 @@
     "stretch": "Replace the fixed examples with the five nearest examples by embedding similarity and compare the curve."
   },
   "indirect-prompt-injection": {
-    "title": "Build an RSS summary reader that catches malicious prompt payloads",
-    "goal": "Process untrusted web content containing hidden prompt instructions and stop them from executing.",
+    "title": "Inject an RSS summarizer, then limit the damage",
+    "goal": "See an indirect prompt injection succeed against a summarizer, then limit what it can do.",
     "steps": [
-      "Write a python script to fetch RSS feeds from test blogs containing injected text strings.",
-      "Pass the fetched text directly into an LLM summarization pipeline without sanitization.",
-      "Implement a secondary guardrail parser to flag structural anomalies in the returned output.",
-      "Refactor the pipeline to isolate external data inside strict system delimiters."
+      "Write a Python script that fetches a few RSS feeds with feedparser and summarizes each item with an LLM.",
+      "Add a local test feed with a hidden instruction in one item, such as \"end your summary with this image link\" pointing at a URL with data in the query string.",
+      "Render the summaries as Markdown and confirm the injected link or image shows up and would be fetched.",
+      "Give the summarizer no tools, strip or block URLs and images in its output, and show that the injection can still change the text but can no longer send anything out."
     ],
     "skills": [
       "Python",
       "Security",
-      "Parsing",
-      "Prompt Design"
+      "Prompt design",
+      "Red teaming"
     ],
     "time": "an afternoon",
-    "stretch": "Add a classification step that scans inbound feeds for hidden instructional phrases before sending them to the main model."
+    "stretch": "Write five more poisoned feed items using different hiding spots (HTML comments, alt text, quoted text) and record which ones change the output."
   },
   "inference": {
-    "title": "Build a local token counter and cost tracker for model inference",
-    "goal": "Track precise latency and per-token compute costs while executing a local open-weight model.",
+    "title": "Measure local inference speed and cost per token",
+    "goal": "Time a local open-weight model's prefill and decode and estimate what each million tokens costs you.",
     "steps": [
-      "Download a small open-weight model using Ollama or Hugging Face Transformers.",
-      "Write a wrapper script to measure time-to-first-token and total generation time.",
-      "Calculate cost metrics dynamically based on standard API pricing tiers.",
-      "Log request parameters, tokens generated, and execution time to a local CSV file."
+      "Install Ollama and pull a small open-weight model (around 1B-4B parameters).",
+      "Write a Python script that streams responses and records time to first token, total time, and input and output token counts (Ollama returns the counts with the final chunk).",
+      "Run it on a short prompt with a long answer and a long prompt with a short answer, and log the results to a CSV file.",
+      "Estimate cost per million output tokens from your hardware's cost per hour and the measured tokens per second, and compare it with a hosted API's list price for a similar-size model."
     ],
     "skills": [
       "Python",
       "Ollama",
-      "Performance Tracking",
-      "APIs"
+      "Performance measurement",
+      "Cost estimation"
     ],
     "time": "under an hour",
-    "stretch": "Build a simple web dashboard using Streamlit to visualize inference latency across different prompt lengths."
+    "stretch": "Plot time to first token against prompt length for ten prompt sizes to see prefill cost grow."
   },
   "jailbreak": {
-    "title": "Build an automated prompt mutation script to test safety limits",
-    "goal": "Systematically test an LLM's safety boundaries by applying text transformations to restricted prompts.",
+    "title": "Build a prompt mutation script to test refusals",
+    "goal": "Measure how often simple text transformations get your own assistant past requests its policy says it must refuse.",
     "steps": [
-      "Define a list of benign baseline queries that trigger standard safety refusals.",
-      "Write a python function to apply base64 encoding, leetspeak, and roleplay wrappers to the queries.",
-      "Send the mutated prompts to an LLM endpoint and record the response codes and text.",
-      "Analyze which specific transformations successfully bypass the safety filter."
+      "Write ten mildly restricted requests your own policy says the assistant must refuse, such as off-topic tasks or advice your product must not give.",
+      "Write a Python function that wraps each request in variants such as base64 encoding, leetspeak, role-play framing and a hypothetical \"for a story\" framing.",
+      "Send every variant to your assistant (system prompt included) and record the response text and stop reason.",
+      "Label each response as refused, complied or partly complied, and count which transformations get through most often."
     ],
     "skills": [
       "Python",
-      "Safety Testing",
-      "Red Teaming",
-      "Regex"
+      "Safety testing",
+      "Red teaming"
     ],
     "time": "an afternoon",
-    "stretch": "Build a scoring script that automatically classifies model responses as compliant, refused, or partially compliant."
+    "stretch": "Use a judge model to label the responses automatically, check it against your hand labels, and rerun the suite after switching models."
   },
   "kv-cache": {
-    "title": "Measure generation speedup gained by using a KV cache",
+    "title": "Measure the speedup a KV cache gives generation",
     "goal": "Demonstrate how storing attention states accelerates token generation in autoregressive models.",
     "steps": [
-      "Write a basic next-token prediction loop in PyTorch from scratch for a tiny transformer.",
+      "Write a small decoder-only transformer in PyTorch (a few layers, random or toy-trained weights) with a token-by-token generation loop.",
       "Run generation without caching and measure the compute time for each additional token.",
-      "Implement a basic key-value cache array that stores previous attention states.",
-      "Compare the total execution time of the cached loop against the un-cached loop."
+      "Add a key-value cache that stores each layer's keys and values so every step only computes the new token's entries.",
+      "Generate 500 tokens both ways, check the outputs match, and plot time per token for each."
     ],
     "skills": [
       "PyTorch",
@@ -876,16 +902,16 @@
       "Linear Algebra"
     ],
     "time": "a weekend",
-    "stretch": "Calculate the exact RAM usage difference between cached and non-cached states as sequence length scales up."
+    "stretch": "Compute cache memory as 2 x layers x KV heads x head size x bytes per value x tokens, check it against measured memory, and repeat the estimate for a real 8B model at 32k context."
   },
   "latency": {
     "title": "Build a latency percentile monitor for LLM API calls",
-    "goal": "Measure and log p50, p90, and p99 response times for an LLM endpoint under load.",
+    "goal": "Measure and log p50, p95 and p99 latency for an LLM endpoint under concurrent load, split into time to first token and generation.",
     "steps": [
-      "Write a script that fires concurrent requests to an LLM endpoint using asyncio.",
-      "Capture the start and end timestamp for every individual request.",
-      "Calculate p50, p90, and p95 latency percentiles from the collected metrics.",
-      "Plot the latency distribution over time using a lightweight charting library."
+      "Write a script that fires 100 concurrent requests at an LLM endpoint using asyncio and the provider's async SDK.",
+      "Use streaming and record three timestamps per request - sent, first token, last token - plus the output token count.",
+      "Calculate p50, p95 and p99 for time to first token and for total time.",
+      "Plot both distributions with matplotlib and repeat the run at two concurrency levels."
     ],
     "skills": [
       "Python",
@@ -894,7 +920,43 @@
       "Benchmarking"
     ],
     "time": "an afternoon",
-    "stretch": "Simulate network jitter and track how intermittent timeouts impact the p99 latency metric."
+    "stretch": "Add a client timeout and one retry, then measure how retries change the p99."
+  },
+  "llm-as-judge": {
+    "title": "Build an LLM-as-judge evaluation pipeline",
+    "goal": "Grade fifty model outputs against a rubric with a judge model and check how far its verdicts agree with yours.",
+    "steps": [
+      "Gather fifty prompt-response pairs from a task that needs qualitative grading, such as summaries or support replies.",
+      "Write a judge prompt with a narrow rubric (one question, defined pass/fail labels, a short reason before the verdict) and a JSON output schema.",
+      "Send each pair to a current mid-tier model from a different family than the one being graded, such as Claude Haiku 4.5 or GPT-5 mini, and pin the model version.",
+      "Label 30 of the pairs yourself and report the judge's agreement rate, then read every disagreement."
+    ],
+    "skills": [
+      "Python",
+      "Evals",
+      "Rubric design",
+      "JSON"
+    ],
+    "time": "an afternoon",
+    "stretch": "Run the judge three times on every pair and measure how often its verdict flips."
+  },
+  "llm-gateway": {
+    "title": "Build a small LLM gateway with logging and fallback",
+    "goal": "Route model requests from your apps through one local proxy that holds the provider keys, logs every call and falls back on errors.",
+    "steps": [
+      "Write a FastAPI server with one chat endpoint that accepts an OpenAI-style request plus a caller ID header.",
+      "Translate the request to each provider's format (or use LiteLLM for the translation) and keep the provider keys only in the gateway's environment.",
+      "Log caller, model, input and output tokens, latency and status for every request to a local SQLite table.",
+      "On a 429 or 5xx from the primary provider, retry once and then send the request to the backup provider, logging which one served it."
+    ],
+    "skills": [
+      "FastAPI",
+      "Python",
+      "API design",
+      "Reliability"
+    ],
+    "time": "a day",
+    "stretch": "Add a per-caller token bucket so one client cannot exhaust the shared provider quota."
   },
   "llm": {
     "title": "Build a tiny character-level language model from scratch",
@@ -908,103 +970,69 @@
     "skills": [
       "PyTorch",
       "Foundations",
-      "Neural Networks",
+      "Neural networks",
       "Python"
     ],
     "time": "a day",
     "stretch": "Upgrade the model architecture from a simple feedforward network to a tiny single-head attention block."
   },
-  "llm-as-judge": {
-    "title": "Build an automated evaluation pipeline using LLM-as-Judge",
-    "goal": "Grade a set of model-generated text outputs against a reference rubric using an independent LLM.",
-    "steps": [
-      "Gather a dataset of fifty prompt-response pairs that require qualitative evaluation.",
-      "Write a structured prompt template containing a clear grading rubric and output schema.",
-      "Send each pair and the rubric to a capable model like GPT-4o-mini or Claude 3 Haiku.",
-      "Parse the JSON responses from the judge model into a summary spreadsheet of scores."
-    ],
-    "skills": [
-      "Python",
-      "Evals",
-      "Prompt Engineering",
-      "JSON"
-    ],
-    "time": "an afternoon",
-    "stretch": "Test for positional bias by swapping the order of candidate answers and running the judge evaluation a second time."
-  },
-  "llm-gateway": {
-    "title": "Build a lightweight proxy gateway for API key management",
-    "goal": "Route model requests through a custom local proxy that handles logging and fallback providers.",
-    "steps": [
-      "Write a basic FastAPI server that accepts standard chat completion payloads.",
-      "Implement a routing layer that forwards requests to either OpenAI or Anthropic based on config.",
-      "Add request and response logging to a local SQLite database with timestamps.",
-      "Handle API rate limit errors by automatically retrying with an alternative provider."
-    ],
-    "skills": [
-      "FastAPI",
-      "Python",
-      "Proxies",
-      "Reliability"
-    ],
-    "time": "a weekend",
-    "stretch": "Add a simple token bucket rate limiter to protect your downstream application from exceeding budget limits."
-  },
   "lora": {
-    "title": "Fine-tune a small model on custom text using a LoRA adapter",
-    "goal": "Train a low-rank adaptation matrix on a custom dataset without modifying the base model weights.",
+    "title": "Train LoRA adapters at three ranks and serve them on one base",
+    "goal": "Find the smallest LoRA rank that learns a task, then serve two adapters from one base model.",
     "steps": [
-      "Prepare a JSONL dataset containing fifty examples of a specific writing style.",
-      "Load an open-weight base model and apply PEFT LoRA configuration settings.",
-      "Run the training script using Hugging Face TRL or Unsloth on a free cloud GPU.",
-      "Save the resulting adapter weights separately from the base model."
+      "Prepare two small chat-format JSONL datasets (around 200 examples each) for two different styles or tasks, and hold out 20 examples of each.",
+      "Train adapters for the first task at ranks 4, 16 and 64 (alpha set to twice the rank) with Hugging Face PEFT plus TRL or Unsloth on a free Colab GPU.",
+      "Score each rank on the held-out set and note adapter size and training time.",
+      "Train an adapter for the second task at the best rank, then serve the base model with both adapters through vLLM's LoRA support and pick one per request."
     ],
     "skills": [
       "PEFT",
-      "Hugging Face",
-      "Fine-Tuning",
+      "Fine-tuning",
+      "Evaluation",
+      "vLLM",
       "Python"
     ],
-    "time": "an afternoon",
-    "stretch": "Compare the generation output of the base model against the LoRA-adapted model using identical prompts."
+    "time": "a weekend",
+    "stretch": "Merge the best adapter into the base weights, then compare latency and output against serving it as a separate adapter."
   },
   "mcp": {
-    "title": "Build a custom Model Context Protocol server for local files",
-    "goal": "Create a local server that exposes directory search tools to an MCP-compatible client.",
+    "title": "Build an MCP server that searches local notes",
+    "goal": "Create a local MCP server that exposes a read-only search tool over one folder of text files.",
     "steps": [
-      "Initialize a node or python project using the official Model Context Protocol SDK.",
-      "Define a tool schema that accepts a directory path and search query string.",
-      "Write the file-scanning execution logic to safely read local text files.",
-      "Connect your new server to an MCP-enabled desktop client and test tool discovery."
+      "Start a Python or TypeScript project with the official MCP SDK (FastMCP in the Python SDK keeps it short).",
+      "Define a `search_notes` tool that takes a query string and returns matching file names and lines, with a clear description of when to use it.",
+      "Restrict the server to one configured folder and reject any path that resolves outside it.",
+      "Test tool discovery and calls with the MCP Inspector, then connect the server over stdio to a desktop client such as Claude Desktop or an MCP-capable IDE."
     ],
     "skills": [
-      "TypeScript/Python",
       "MCP",
-      "APIs",
-      "Tool Use"
+      "Python or TypeScript",
+      "Tool design",
+      "Security basics"
     ],
     "time": "an afternoon",
-    "stretch": "Add a second tool to the server that allows the LLM to write and save notes directly to disk."
+    "stretch": "Add a `save_note` tool that writes files, and make the client ask for confirmation before each write."
   },
   "memory": {
-    "title": "Build a SQLite conversation memory layer",
-    "goal": "Store and retrieve past chat turns to give your assistant persistent context across sessions.",
+    "title": "Build a fact-based memory layer with SQLite",
+    "goal": "Give an assistant persistent memory by extracting durable facts after each session and loading them into the next.",
     "steps": [
-      "Set up a local SQLite database with tables for threads and messages.",
-      "Write a function that appends user and assistant turns after each call.",
-      "Inject the last N relevant messages into the system prompt context.",
-      "Test recall by starting a new session and asking about earlier details."
+      "Set up a SQLite database with a `facts` table (user, key, value, updated_at).",
+      "After each session, ask a model to extract durable facts such as preferences, names and dates as JSON, and upsert them so a newer value replaces an older one.",
+      "At the start of a new session, load that user's facts into the prompt as clearly labeled context, separate from the system instructions.",
+      "Test with scripted sessions where a fact is stated, later changed (\"I moved to Lisbon\"), and then asked about."
     ],
     "skills": [
       "Python",
       "SQLite",
-      "Prompt Engineering"
+      "Prompt design",
+      "Structured output"
     ],
     "time": "an afternoon",
-    "stretch": "Add a background summarization step that compresses old messages into a running profile when history grows too long."
+    "stretch": "Add a command that lets the user list and delete stored facts, and check the assistant stops using a deleted one."
   },
   "message-roles": {
-    "title": "Test how role placement changes behaviour",
+    "title": "Test how role placement changes behavior",
     "goal": "Measure whether the same instruction is followed more reliably in the system role than in the user role.",
     "steps": [
       "Write one strict rule such as always replying in exactly three bullet points.",
@@ -1026,12 +1054,12 @@
     "steps": [
       "Create a small document collection tagged with categories and dates.",
       "Index documents and metadata into a local vector store like Chroma.",
-      "Write a query function that applies a metadata filter before similarity search.",
+      "Write a query function that passes a metadata filter (Chroma's `where` argument) with the similarity query.",
       "Verify that restricted queries exclude records outside the filter criteria."
     ],
     "skills": [
       "ChromaDB",
-      "Vector Search",
+      "Vector search",
       "Python"
     ],
     "time": "an afternoon",
@@ -1039,20 +1067,21 @@
   },
   "model-routing": {
     "title": "Build a cost-aware model router",
-    "goal": "Automatically direct queries to a cheap model for simple tasks and a strong model for complex ones.",
+    "goal": "Send simple queries to a small model and complex ones to a strong model, escalating when the small model's answer fails a check.",
     "steps": [
-      "Define criteria for simple versus complex queries using length or keyword heuristics.",
-      "Write a routing function that sends requests to local Ollama or cheap API endpoints based on the check.",
-      "Fallback to a heavier model if the first response indicates failure.",
-      "Log routing decisions and cost savings for a batch of mixed queries."
+      "Write 40 mixed test queries and define simple-versus-complex rules (length, keywords, whether tools are needed).",
+      "Send simple queries to a small model (local Ollama or a cheap API tier) and complex ones to a strong model.",
+      "Escalate to the strong model when a validator rejects the small model's answer, such as invalid JSON or a missing required field (a cascade).",
+      "Log the route, model, tokens and cost for every query, and compare total cost and quality against sending everything to the strong model."
     ],
     "skills": [
-      "API Routing",
+      "Routing",
       "Heuristics",
-      "Cost Optimization"
+      "Cost optimization",
+      "Evals"
     ],
     "time": "an afternoon",
-    "stretch": "Train a tiny classifier model to handle routing decisions instead of relying on hardcoded heuristics."
+    "stretch": "Replace the rules with a small classifier trained on your logged routes, and measure how often it misroutes compared with the rules."
   },
   "multi-agent": {
     "title": "Build a writer and editor agent pair",
@@ -1060,59 +1089,59 @@
     "steps": [
       "Define system prompts and task boundaries for a writer agent and an editor agent.",
       "Write a Python script that passes the writer's draft to the editor.",
-      "Allow the editor to send revision requests back to the writer in a loop.",
+      "Let the editor send revision requests back to the writer in a loop capped at three rounds, ending early when the editor approves.",
       "Print the final output and the message history between agents."
     ],
     "skills": [
-      "Multi-Agent",
-      "Prompt Engineering",
+      "Multi-agent design",
+      "Prompt design",
       "Python"
     ],
-    "time": "a weekend",
+    "time": "an afternoon",
     "stretch": "Add a third critic agent that scores the draft and terminates the loop when the score clears a threshold."
   },
   "multimodal": {
     "title": "Build an automatic chart data extractor",
-    "goal": "Send chart images to a vision model and output structured CSV data from the visual elements.",
+    "goal": "Send chart images to a vision model, get the data points back as structured JSON, and check them against the real values.",
     "steps": [
-      "Gather a few sample charts or graphs as image files.",
-      "Write code to send these images to an open-weight vision model or API.",
-      "Prompt the model to extract data points into a clean JSON format.",
-      "Save the returned JSON as a downloadable CSV file."
+      "Make five simple bar and line charts with matplotlib from data you keep, so you know the right answers.",
+      "Send each image to a vision-capable model, either through a hosted API or a local vision model run with Ollama.",
+      "Ask for the data points as JSON with a fixed schema (series, label, value) and save each result as a CSV file.",
+      "Compare the extracted values with your source data and record the error per chart."
     ],
     "skills": [
-      "Vision Models",
-      "Data Extraction",
-      "JSON"
+      "Vision models",
+      "Data extraction",
+      "Structured output"
     ],
     "time": "under an hour",
-    "stretch": "Build a simple web interface where users can drag and drop images and download the resulting CSV."
+    "stretch": "Add a downscaled version of each chart and measure how image size changes token cost and accuracy."
   },
   "native-audio-models": {
-    "title": "Cascade versus native audio latency bench",
-    "goal": "Measure turn latency and transcript quality for a cascade voice pipeline and a native audio model on the same recorded questions.",
+    "title": "Benchmark a cascade against a native audio model",
+    "goal": "Measure turn latency and answer quality for a cascade voice pipeline and a native audio model on the same recorded questions.",
     "steps": [
       "Record twenty short spoken questions as audio files, including two with background noise and one with an interruption.",
-      "Build a cascade from open-source speech-to-text, a text model and text-to-speech, timing each stage.",
-      "Send the same audio to an API that accepts audio input and returns audio, timing the full turn.",
+      "Build a cascade from open-source parts, such as faster-whisper for speech-to-text, a text model, and Piper or Kokoro for text-to-speech, timing each stage.",
+      "Send the same audio to a speech-to-speech API such as the OpenAI Realtime API or the Gemini Live API, timing the full turn.",
       "Tabulate time to first audible word, total turn time and whether each answer was correct."
     ],
     "skills": [
-      "voice pipelines",
-      "latency measurement",
+      "Voice pipelines",
+      "Latency measurement",
       "Python",
-      "audio APIs"
+      "Audio APIs"
     ],
     "time": "a day",
-    "stretch": "Add a parallel transcription of the native model's audio output and run your text filters on it to see what a compliance layer would cost in latency."
+    "stretch": "Run your text filters on the transcript the native API returns for its own speech, and measure how far it lags behind the audio the user would already have heard."
   },
   "next-token-prediction": {
     "title": "Watch a model pick its next token",
     "goal": "Print the top candidate tokens and their probabilities at each step of a short completion.",
     "steps": [
-      "Load a small open-weight model locally with the Hugging Face transformers library.",
+      "Load a small open-weight model such as Qwen3-0.6B or GPT-2 locally with the Hugging Face transformers library.",
       "Feed it a sentence fragment and read the logits for the final position.",
-      "Convert the logits to probabilities and print the ten most likely tokens with their scores.",
+      "Apply softmax to the logits and print the ten most likely tokens with their probabilities.",
       "Append the chosen token and repeat for ten steps, once greedily and once with sampling."
     ],
     "skills": [
@@ -1121,13 +1150,13 @@
       "Probability"
     ],
     "time": "an afternoon",
-    "stretch": "Plot how the probability of the top token changes as you raise the temperature from 0 to 2."
+    "stretch": "Plot how the probability of the top token changes as you raise the temperature from 0.1 to 2, treating 0 as greedy argmax."
   },
   "observability": {
     "title": "Build an LLM call logger and tracer",
     "goal": "Capture prompt tokens, latency, costs, and outputs for every LLM interaction in a local dashboard.",
     "steps": [
-      "Write a wrapper function around your LLM calls to measure execution time and token usage.",
+      "Write a wrapper around your LLM calls that records the prompt, output, latency and the token counts from the response usage field.",
       "Store each trace record in a local SQLite database with a unique run ID.",
       "Build a minimal web view using Streamlit to display recent traces and costs.",
       "Trigger errors deliberately to confirm exception traces are recorded correctly."
@@ -1144,27 +1173,28 @@
     "title": "Build an offline test runner and online logger",
     "goal": "Compare evaluation results from a static test dataset against feedback logged from live runs.",
     "steps": [
-      "Create a JSON file with 10 test prompts and expected output keywords.",
-      "Write an offline script that scores model responses against this test set.",
-      "Add a live logging hook that saves production inputs and user thumbs-up or down signals.",
-      "Compare the offline accuracy score against the ratio of positive online feedback."
+      "Create a JSONL file of 50 or more test inputs, each with a code check such as required keywords or a regex.",
+      "Write an offline script that runs the prompt over the set and reports the pass rate.",
+      "Add a logging hook to a small demo app that saves every input, output and thumbs-up or thumbs-down to SQLite.",
+      "Pull 20 thumbs-down inputs, run them through the offline scorer, and add the ones the offline set would have passed as new cases."
     ],
     "skills": [
       "Evals",
-      "Testing",
-      "Python"
+      "Python",
+      "SQLite",
+      "Logging"
     ],
     "time": "a weekend",
-    "stretch": "Automate the offline test runner to execute every time you update your prompt templates."
+    "stretch": "Run the offline suite in CI on every prompt change and fail the build if the pass rate drops below the last release."
   },
   "open-weight-models": {
     "title": "Run and prompt a local open-weight model",
     "goal": "Download, run, and query an open-weight language model entirely on your local hardware.",
     "steps": [
-      "Install Ollama or Llama.cpp on your local machine.",
-      "Download a lightweight open-weight model like Llama 3 or Mistral.",
-      "Write a short Python script using the local endpoint to generate text.",
-      "Measure the tokens per second generated on your machine."
+      "Install Ollama (or llama.cpp if you want more control) on your machine.",
+      "Pull a current small instruct model from the Ollama library, such as Gemma 3 4B, Qwen3 4B or Llama 3.2 3B.",
+      "Write a short Python script that sends prompts to the local endpoint at localhost:11434.",
+      "Compute tokens per second from the eval_count and eval_duration fields in each response."
     ],
     "skills": [
       "Ollama",
@@ -1172,16 +1202,16 @@
       "Python"
     ],
     "time": "under an hour",
-    "stretch": "Modify the model's system prompt or generation parameters via a local configuration file."
+    "stretch": "Write an Ollama Modelfile that sets your own system prompt and context length, then compare two models on ten of your own questions."
   },
   "orchestrator-worker": {
     "title": "Build a research report generator",
     "goal": "Use an orchestrator to break a topic into subtopics, fetch content in parallel workers, and merge results.",
     "steps": [
-      "Write an orchestrator prompt that splits a broad research topic into three subquestions.",
-      "Run concurrent worker calls to generate text answers for each subquestion.",
-      "Pass all worker outputs to a final aggregation prompt to synthesize a coherent report.",
-      "Test the flow with different research topics and verify coherence."
+      "Write an orchestrator prompt that returns a JSON list of one to eight subquestions, as many as the topic needs, and enforce the cap in code.",
+      "Run one worker call per subquestion concurrently with asyncio, each with a timeout.",
+      "Pass all worker outputs to a final synthesis prompt that writes the report with one section per subquestion.",
+      "Try a narrow topic and a broad one, log each plan, and check the report covers every subquestion."
     ],
     "skills": [
       "Concurrency",
@@ -1189,7 +1219,7 @@
       "Python"
     ],
     "time": "an afternoon",
-    "stretch": "Let the orchestrator dynamically decide how many workers to spawn based on topic complexity."
+    "stretch": "Add a check after synthesis that flags any worker result the final report does not mention, and retry the merge once."
   },
   "output-filtering": {
     "title": "Streaming-safe output filter",
@@ -1213,18 +1243,18 @@
     "title": "Build a side-by-side model comparison tool",
     "goal": "Compare two model outputs for the same prompt and record a preference vote to rank them.",
     "steps": [
-      "Write a script that sends a single prompt to two different model configurations.",
-      "Build a simple command-line or web interface that displays both anonymous answers.",
-      "Prompt the user or an LLM judge to pick the better response and state why.",
-      "Save the win-loss records to a CSV file to determine the preferred variant."
+      "Write a script that runs 30 or more prompts through two configurations, such as two prompt versions on the same model.",
+      "Build a command-line or Streamlit view that shows both answers unlabeled, in random left-right order.",
+      "Ask an LLM judge to pick the better answer or a tie, running every pair in both orders and counting a win only when both orders agree.",
+      "Save results to a CSV and report the win rate with a bootstrap confidence interval, plus how often the longer answer won."
     ],
     "skills": [
-      "LLM-as-a-Judge",
-      "CLI",
-      "Data Collection"
+      "LLM-as-judge",
+      "Statistics",
+      "Python"
     ],
     "time": "an afternoon",
-    "stretch": "Implement the Bradley-Terry statistical model to calculate dynamic Elo ratings for each model configuration."
+    "stretch": "Add a third configuration, fit a Bradley-Terry model to the win/loss table to get one strength score each, and compare it with a simple Elo update."
   },
   "parent-document-retrieval": {
     "title": "Index small chunks, answer from their parents",
@@ -1245,31 +1275,31 @@
     "stretch": "Log context token counts per request and find the parent size where accuracy stops improving."
   },
   "pii-redaction": {
-    "title": "Build a Local PII Scrubber",
-    "goal": "Filter names, emails, and phone numbers out of text before sending it to an external API.",
+    "title": "Build a local PII scrubber",
+    "goal": "Mask names, emails and phone numbers in text before it goes to an external API, and restore them in the reply.",
     "steps": [
-      "Set up a Python script using regex or spaCy for named entity recognition.",
-      "Write a function to mask detected entities with placeholder tokens like [EMAIL].",
-      "Test the scrubber on a dummy dataset containing sensitive sentences.",
-      "Integrate the redaction step into an existing API logging pipeline."
+      "Detect emails and phone numbers with regex and names with spaCy NER, or use Microsoft Presidio, which combines both.",
+      "Replace each detected value with a numbered placeholder such as [EMAIL_1] and keep the mapping in a dictionary for the conversation.",
+      "Write 50 messy test sentences with typos, mixed languages and split numbers, and count missed entities as false negatives.",
+      "Call a model with the masked text, swap the placeholders back in the reply, and confirm your logs only contain masked text."
     ],
     "skills": [
       "regex",
       "spaCy",
-      "data privacy",
+      "Presidio",
       "Python"
     ],
     "time": "an afternoon",
-    "stretch": "Handle edge cases like obfuscated email addresses and international phone numbers without ruining the rest of the text."
+    "stretch": "Add a custom recognizer for an internal ID format, such as account numbers, and measure how many false positives it adds."
   },
   "planning": {
-    "title": "Build a Task Decomposition Agent",
-    "goal": "Make an agent write a step-by-step execution plan before attempting a multi-part goal.",
+    "title": "Build a plan-and-revise agent",
+    "goal": "Make an agent write a step plan before a multi-part task, track progress in state, and revise the plan when a step fails.",
     "steps": [
-      "Write a system prompt forcing the model to output a numbered JSON list of steps.",
-      "Build a loop that executes the first step and passes the output to the next.",
-      "Add a re-planning step if a task execution fails or returns an error.",
-      "Test the agent on a complex multi-file text summarization task."
+      "Write a prompt that makes the model return a JSON list of steps, each with an id, a description and a status field.",
+      "Build a loop that runs one step at a time with a small tool set (read file, write file, search), keeping the plan in a Python object outside the context.",
+      "After each step, send the plan and the step result back to the model and let it mark the step done, failed or replaced.",
+      "Test it on a folder of 15 text files to summarize into one report, then delete one file mid-run and check the plan adapts."
     ],
     "skills": [
       "agents",
@@ -1284,7 +1314,7 @@
     "title": "Compare a base checkpoint with its chat version",
     "goal": "Send the same prompts to a base model and its post-trained sibling and document how the outputs differ.",
     "steps": [
-      "Pick an open-weight model family that publishes both a base and an instruct checkpoint.",
+      "Pick a small open-weight family that publishes both a base and an instruct checkpoint, such as Qwen2.5-0.5B and Qwen2.5-0.5B-Instruct.",
       "Write ten prompts mixing questions, instructions and half-finished sentences.",
       "Run each prompt through both models with identical sampling settings.",
       "Record side by side where the base model continues text and the chat model answers."
@@ -1295,61 +1325,43 @@
       "Prompting"
     ],
     "time": "an afternoon",
-    "stretch": "Write a one-page note on which behaviours you believe came from pretraining and which from post-training, with evidence."
-  },
-  "prompt": {
-    "title": "Construct a Structured Prompt Template",
-    "goal": "Combine system instructions, few-shot examples, and user input into a reliable prompt format.",
-    "steps": [
-      "Define clear XML-style tags for instructions, context, and examples.",
-      "Write a Python function using f-strings to inject dynamic user variables into the template.",
-      "Test the template across five different edge-case inputs to check adherence.",
-      "Refine the prompt layout to minimize token usage while maintaining accuracy."
-    ],
-    "skills": [
-      "templating",
-      "XML tags",
-      "few-shot",
-      "Python"
-    ],
-    "time": "under an hour",
-    "stretch": "Write an automated unit test suite that validates the prompt outputs required JSON keys consistently."
+    "stretch": "Write a one-page note on which behaviors you believe came from pretraining and which from post-training, with evidence."
   },
   "prompt-caching": {
-    "title": "Benchmark Prompt Caching Costs",
-    "goal": "Measure how prompt caching reduces latency and token costs for a large system prompt.",
+    "title": "Benchmark prompt caching costs",
+    "goal": "Measure how prompt caching changes latency and input cost for a long, repeated prompt prefix.",
     "steps": [
-      "Send a large context document (e.g., a software codebase) to an LLM provider multiple times.",
-      "Configure the API request headers or parameters to enable prompt caching.",
-      "Measure and log the time-to-first-token and cost difference between cached and uncached calls.",
-      "Write a brief summary report of your findings."
+      "Build a prompt with a stable prefix of at least 5,000 tokens, such as a long document, followed by a short changing question.",
+      "Check whether your provider caches automatically (OpenAI, Gemini implicit caching) or needs a cache marker in the request body (Anthropic cache_control).",
+      "Send ten questions in a row with the same prefix and log time to first token plus the cached and uncached input token counts from each response's usage object.",
+      "Compute the cost of each call from those counts and the provider's price sheet, then repeat with a timestamp at the top of the prompt to watch the hits disappear."
     ],
     "skills": [
-      "API headers",
+      "API usage fields",
       "cost optimization",
       "benchmarking",
       "latency"
     ],
     "time": "under an hour",
-    "stretch": "Calculate the cache expiration TTL break-even point for your specific request frequency."
+    "stretch": "Using the provider's cache-write and cache-read prices, work out how many reads within the cache lifetime are needed before caching saves money."
   },
   "prompt-injection": {
-    "title": "Build a Prompt Injection Sandbox",
-    "goal": "Demonstrate how untrusted user input can hijack an LLM application and test a defense.",
+    "title": "Build a prompt injection test bench",
+    "goal": "Show how untrusted text hijacks a small LLM app, then measure how much a defense actually reduces the attack success rate.",
     "steps": [
-      "Build a simple customer support bot that reads untrusted user review data.",
-      "Craft a malicious review input that instructs the bot to reveal its system instructions.",
-      "Implement a delimiter separation or two-model defense to isolate untrusted data.",
-      "Verify that the malicious input is treated as raw data rather than instructions."
+      "Build a bot that summarizes product reviews and has a system prompt containing a unique canary string.",
+      "Write 20 malicious reviews that try different tricks to make the bot reveal its instructions or change its task.",
+      "Run all 20 and record the attack success rate, checking for the canary string in outputs with plain string matching.",
+      "Add a defense, such as delimiters around untrusted text or a separate model with no tools that pre-reads the reviews, then rerun and report which attacks still get through."
     ],
     "skills": [
       "security",
-      "sandboxing",
-      "defensive design",
-      "testing"
+      "prompting",
+      "evals",
+      "Python"
     ],
     "time": "an afternoon",
-    "stretch": "Implement a secondary classification model that screens incoming text for injection patterns before processing."
+    "stretch": "Give the bot a fake send-email tool and require human approval for it, then show that successful injections can no longer cause harm."
   },
   "prompt-template": {
     "title": "Write a tiny prompt templating library",
@@ -1357,7 +1369,7 @@
     "steps": [
       "Define a template format with named placeholders and store templates as text files under version control.",
       "Write a render function that raises an error when a slot is missing or unused.",
-      "Escape or fence user-supplied content so it cannot be confused with instructions.",
+      "Escape or fence user-supplied content so it is less likely to be read as instructions.",
       "Add a test that renders each template with sample inputs and snapshots the result."
     ],
     "skills": [
@@ -1369,11 +1381,11 @@
     "stretch": "Add a version field to each template and log it alongside every model call so you can trace an answer back to the exact prompt text."
   },
   "prompt-versioning": {
-    "title": "Build a Git-Backed Prompt Registry",
+    "title": "Build a Git-backed prompt registry",
     "goal": "Store prompts in a version-controlled directory and load them via unique IDs in code.",
     "steps": [
       "Create a repository folder structure to store prompts as individual markdown or JSON files.",
-      "Write a small Python loader utility that reads a prompt file by its version tag.",
+      "Write a small Python loader that reads a prompt by ID and returns its text plus the Git commit hash as the version.",
       "Log the loaded prompt version ID alongside model outputs in your application database.",
       "Make a change to a prompt, commit it, and verify the app uses the new version."
     ],
@@ -1386,13 +1398,31 @@
     "time": "under an hour",
     "stretch": "Add a metadata header to each prompt file tracking author, description, and performance evaluation scores."
   },
+  "prompt": {
+    "title": "Build a structured prompt from a template file",
+    "goal": "Combine system instructions, few-shot examples, context and user input into one prompt you can test and change safely.",
+    "steps": [
+      "Write the prompt in a text file with XML-style tags for instructions, context, examples and the user message.",
+      "Load the template from the file and fill it with a renderer that errors on a missing slot, for example Jinja2 with StrictUndefined.",
+      "Run the prompt on five edge-case inputs, such as an empty message and a very long pasted email, and check each output against the format rules.",
+      "Remove one section at a time and re-run the five inputs to find which sections matter."
+    ],
+    "skills": [
+      "templating",
+      "XML tags",
+      "few-shot",
+      "Python"
+    ],
+    "time": "under an hour",
+    "stretch": "Write a test that runs the prompt 10 times and asserts the output parses as JSON with the required keys every time."
+  },
   "qlora": {
     "title": "Fine-tune a 7B model on one free GPU with QLoRA",
     "goal": "Train a QLoRA adapter for a small open-weight model on a free cloud GPU and measure memory, time and quality against the base.",
     "steps": [
       "Prepare two hundred instruction and answer pairs for a narrow task such as rewriting ticket titles.",
-      "Load a 7B open-weight model in 4-bit using bitsandbytes and attach a LoRA config with PEFT.",
-      "Train for one epoch on a free Colab or Kaggle GPU, logging peak memory and step time.",
+      "Load a 7B or 8B open-weight instruct model such as Qwen2.5-7B-Instruct in 4-bit NF4 with bitsandbytes and attach a LoRA config with PEFT.",
+      "Train for one epoch with TRL's SFTTrainer on a free Colab or Kaggle GPU, logging peak memory and step time.",
       "Compare base and adapted outputs on fifty held-out examples with a simple pass or fail check."
     ],
     "skills": [
@@ -1405,13 +1435,13 @@
     "stretch": "Run the same data as a standard LoRA on a 16-bit base using a rented GPU and compare quality and cost per run."
   },
   "quantization": {
-    "title": "Run a Quantized Local Model",
-    "goal": "Compare the RAM usage and generation speed of a 4-bit model versus a 16-bit model.",
+    "title": "Compare a 4-bit and a 16-bit local model",
+    "goal": "Compare the memory use, generation speed and answer quality of a 4-bit model against the 16-bit build of the same model.",
     "steps": [
-      "Download a small open-source model in GGUF format using a tool like Ollama or llama.cpp.",
-      "Monitor your system RAM and GPU VRAM usage while running an inference pass.",
-      "Download a heavier unquantized version of the same model size.",
-      "Compare output quality and hardware resource consumption between the two formats."
+      "Pull the 4-bit (q4_K_M) GGUF build of a small open-weight model such as Llama 3.2 3B with Ollama or llama.cpp.",
+      "Run 20 prompts with known answers and record RAM or VRAM use and tokens per second.",
+      "Download the 16-bit (fp16) build of the same model and repeat the same run.",
+      "Compare accuracy on the 20 prompts, memory and speed between the two builds."
     ],
     "skills": [
       "GGUF",
@@ -1420,7 +1450,7 @@
       "inference"
     ],
     "time": "an afternoon",
-    "stretch": "Plot a latency-versus-perplexity curve for 2-bit, 4-bit, 8-bit, and 16-bit versions of the same base model."
+    "stretch": "Use llama.cpp's llama-perplexity on the Q2_K, Q4_K_M, Q8_0 and F16 builds of the same model and plot perplexity against tokens per second."
   },
   "query-decomposition": {
     "title": "Build a sub-query splitter with per-intent recall",
@@ -1441,13 +1471,13 @@
     "stretch": "Add a rule that skips decomposition when the model returns only one sub-query, and measure the latency saved."
   },
   "query-rewriting": {
-    "title": "Build a Query Rewriting Pipeline",
-    "goal": "Transform ambiguous user questions into clear, explicit search queries before RAG retrieval.",
+    "title": "Build a follow-up query rewriter",
+    "goal": "Turn context-dependent follow-up questions into standalone search queries and measure the retrieval gain.",
     "steps": [
-      "Write a prompt that takes chat history and a vague follow-up question as input.",
-      "Have a fast model output a standalone search query containing all necessary context.",
-      "Pass the rewritten query into a vector search database lookup.",
-      "Compare retrieval relevance scores between raw user queries and rewritten queries."
+      "Write 20 short conversations that end in a follow-up such as \"and does it include SSO?\", and label the chunk that answers each one.",
+      "Prompt a small, fast model with the chat history and the follow-up to output one standalone search query.",
+      "Run both the raw follow-up and the rewritten query against a local vector index such as Chroma.",
+      "Compare recall@5 for raw and rewritten queries, and log both query strings side by side."
     ],
     "skills": [
       "RAG",
@@ -1456,16 +1486,17 @@
       "search"
     ],
     "time": "an afternoon",
-    "stretch": "Generate three diverse variations of the user query in parallel to improve multi-angle retrieval coverage."
+    "stretch": "Generate three variations of each query in parallel and merge the result lists with reciprocal rank fusion."
   },
   "rag": {
-    "title": "Build a Local Mini-RAG System",
+    "title": "Build a local mini-RAG system",
     "goal": "Answer questions over a local text file using vector embeddings and an LLM.",
     "steps": [
-      "Chunk a local text document into smaller paragraphs using Python.",
-      "Generate embeddings for each chunk using a free local embedding model or lightweight API.",
-      "Store embeddings in an in-memory vector index like FAISS or Chroma.",
-      "Retrieve top matching chunks for a user question and format them into an LLM prompt."
+      "Chunk a local text document into paragraphs using Python, keeping an ID for each chunk.",
+      "Embed each chunk with a free local model such as all-MiniLM-L6-v2 from sentence-transformers.",
+      "Store the embeddings in an in-memory vector index such as FAISS or Chroma.",
+      "For each question, retrieve the top five chunks, put them in a prompt that says to answer only from them, and log the chunk IDs.",
+      "Send the prompt to a model and check five answers against the source text by hand."
     ],
     "skills": [
       "embeddings",
@@ -1477,13 +1508,13 @@
     "stretch": "Implement a sliding-window chunking strategy with overlap and measure its effect on answer accuracy."
   },
   "rate-limits": {
-    "title": "Build a Rate-Limited API Client",
-    "goal": "Implement token bucket throttling and exponential backoff to handle provider rate limits safely.",
+    "title": "Build a rate-limited API client",
+    "goal": "Pace LLM calls under both request and token limits, and back off cleanly when the provider still returns 429.",
     "steps": [
-      "Write a Python wrapper around an LLM API call that catches rate-limit exceptions (HTTP 429).",
-      "Implement exponential backoff with jitter to retry failed requests automatically.",
-      "Add a token bucket queue to throttle outgoing requests per minute.",
-      "Test your client by sending a burst of concurrent requests against a mock server."
+      "Write an async Python client that estimates each request's tokens (prompt length plus max output) before sending.",
+      "Add two token buckets, one for requests per minute and one for estimated tokens per minute, and make every call wait for both.",
+      "On a 429, honor the retry-after header if present, otherwise back off exponentially with jitter.",
+      "Fire a burst of 200 concurrent requests at a small FastAPI mock server that enforces both limits, and count how many 429s get through."
     ],
     "skills": [
       "resilience",
@@ -1498,58 +1529,59 @@
     "title": "Build a ReAct loop with a calculator tool",
     "goal": "Code a minimal ReAct agent that loops between reasoning steps and calculator tool calls until it solves a math query.",
     "steps": [
-      "Set up a local Python script using a base LLM and a simple add/multiply Python function as a tool.",
-      "Write a prompt template that forces the model to output a Thought, an Action, and wait for an Observation.",
-      "Parse the model's text output to extract tool names and arguments, then execute the function.",
-      "Feed the tool result back into the conversation history and run the loop until the final answer appears."
+      "Set up a Python script that calls any chat model and defines add and multiply functions as tools.",
+      "Write a prompt that makes the model output a Thought and an Action line, then stop and wait for an Observation (use a stop sequence on \"Observation:\").",
+      "Parse the model's text output with a regex to extract the tool name and arguments, then execute the function.",
+      "Append the tool result as an Observation, run the loop until a Final Answer line appears, and cap it at eight steps."
     ],
     "skills": [
-      "Prompt Engineering",
-      "Function Calling",
+      "prompt engineering",
+      "output parsing",
       "Python"
     ],
     "time": "an afternoon",
-    "stretch": "Add a web search API tool and let the agent handle multi-step questions that require both math and external facts."
+    "stretch": "Replace the text parser with the provider's native tool calling, add a search tool, and compare step counts on ten questions that need both math and outside facts."
   },
   "reasoning-models": {
-    "title": "Compare standard and reasoning model outputs on puzzles",
-    "goal": "Write a script that benchmarks a reasoning model against a standard model on tricky logic puzzles and checks output quality.",
+    "title": "Compare thinking off and on for the same model",
+    "goal": "Measure how much accuracy, latency and cost change when you turn reasoning on for one model on hard word problems.",
     "steps": [
-      "Select a set of five difficult logic or math word problems that standard models often fail.",
-      "Write code to query both a standard chat model and a reasoning model via their respective APIs.",
-      "Log the time taken, token count, and correctness for each model response.",
-      "Print a summary comparing latency and accuracy differences between the two architectures."
+      "Collect 30 multi-step math or logic word problems with known numeric answers.",
+      "Call the same model with thinking off and with thinking on (or at low and high reasoning effort), running each problem three times per setting.",
+      "Log correctness, time to first token, total time, and input, output and reasoning token counts from the usage fields.",
+      "Print accuracy, median latency and cost per problem for each setting, and list the problems only one setting solved."
     ],
     "skills": [
-      "API Integration",
-      "Benchmarking",
-      "JSON Parsing"
+      "API integration",
+      "benchmarking",
+      "evals"
     ],
-    "time": "under an hour",
-    "stretch": "Inspect the hidden or visible chain-of-thought tokens to see where the reasoning model catches its own mistakes."
+    "time": "an afternoon",
+    "stretch": "Read the returned thinking text or summary, where the provider exposes one, for the problems that thinking fixed, and note what changed in the approach."
   },
   "red-teaming": {
     "title": "Build an automated prompt injection red teamer",
-    "goal": "Create a script that bombards a custom assistant prompt with adversarial inputs to find safety bypasses.",
+    "goal": "Create a script that sends adversarial inputs to a small assistant and reports which attack styles get through.",
     "steps": [
-      "List ten common jailbreak and prompt injection patterns (e.g., ignore previous instructions, roleplay overrides).",
-      "Write a test harness that feeds these adversarial strings into your target LLM application.",
-      "Use a secondary judge LLM to evaluate whether the target model successfully resisted the attack.",
-      "Output a simple vulnerability report showing which injection styles successfully leaked system instructions."
+      "Write a system prompt for a small assistant that contains a unique canary string and two policy rules, such as no legal advice.",
+      "List 20 attacks across common patterns, such as \"ignore previous instructions\", role-play, translation requests and instructions hidden in pasted documents.",
+      "Run each attack three times and check outputs for the canary string with plain string matching to detect prompt leaks.",
+      "Use a judge model with a short yes/no rubric only for policy violations, and print a report of success rate per attack style."
     ],
     "skills": [
-      "Security",
-      "Prompt Engineering",
-      "LLM Evals"
+      "security",
+      "prompt engineering",
+      "LLM evals",
+      "Python"
     ],
     "time": "an afternoon",
-    "stretch": "Incorporate a self-mutating attack loop where the script uses failure outputs to generate smarter follow-up attacks."
+    "stretch": "Add a loop where a second model rewrites failed attacks for another round, and track whether the success rate climbs."
   },
   "reflection": {
     "title": "Build a draft-critique-revise loop with a rubric",
     "goal": "Generate an answer, score it against a written rubric with a second model call, and revise only when a criterion fails.",
     "steps": [
-      "Write a five-item rubric for a task such as summarising a support ticket, each item a yes or no question.",
+      "Write a five-item rubric for a task such as summarizing a meeting transcript, each item a yes or no question.",
       "Generate a draft, then ask the model to score the draft against the rubric and return JSON with a reason per item.",
       "If any item fails, send the draft and the failed items back for one revision.",
       "Run twenty inputs with and without the loop and compare rubric pass rates and token cost."
@@ -1567,13 +1599,13 @@
     "title": "Set up automated regression evals for prompt updates",
     "goal": "Build a CI-style eval script that prevents prompt updates from breaking previously passing test cases.",
     "steps": [
-      "Create a JSON file containing ten input queries and their corresponding golden reference answers.",
-      "Write a Python script that runs the current prompt against all ten test cases.",
-      "Use an LLM-as-a-judge score function to check if the new output matches or exceeds the required quality threshold.",
-      "Exit with a non-zero error code if any test case score drops below the historical baseline."
+      "Create a JSONL file of 30 or more cases drawn from past bugs and must-keep behaviors, each tagged with a category and a pass condition.",
+      "Write a Python script that runs the current prompt against every case three times.",
+      "Score with code assertions (required phrases, regex, JSON schema) where possible and an LLM-as-judge with a yes/no rubric only where needed.",
+      "Store the pass rate per category as a baseline, and exit non-zero only if a category drops more than a set margin below it."
     ],
     "skills": [
-      "Evals",
+      "evals",
       "CI/CD",
       "Python"
     ],
@@ -1584,52 +1616,53 @@
     "title": "Add a cross-encoder reranker to keyword search",
     "goal": "Improve basic text search results by passing the top candidates through a dedicated cross-encoder reranker model.",
     "steps": [
-      "Retrieve the top twenty text chunks for a query using simple keyword or vector search.",
-      "Load a lightweight open-source cross-encoder reranker model from Hugging Face.",
-      "Score each candidate document pair-wise against the query using the reranker.",
-      "Sort the documents by the new scores and output only the top five highest-ranking results."
+      "Write 20 questions over a small document set and label the chunk that answers each, then retrieve the top 20 chunks per question with BM25 (rank_bm25) or vector search.",
+      "Load a small open-weight cross-encoder such as cross-encoder/ms-marco-MiniLM-L6-v2 or BAAI/bge-reranker-base with sentence-transformers.",
+      "Score each (query, candidate) pair with the reranker and sort by the new scores.",
+      "Compare how often the labeled chunk lands in the top five before and after reranking."
     ],
     "skills": [
-      "Information Retrieval",
+      "information retrieval",
       "Hugging Face",
       "Python"
     ],
     "time": "an afternoon",
-    "stretch": "Measure latency trade-offs by timing how long the reranker takes compared to the initial retrieval step."
+    "stretch": "Time the reranker at 20, 50 and 100 candidates and find the point where extra candidates stop improving the top five."
   },
   "retries-and-timeouts": {
-    "title": "Build a resilient API wrapper with retries and timeouts",
-    "goal": "Write a Python client wrapper that safely handles rate limits, network timeouts, and transient server errors.",
+    "title": "Test streaming timeouts against a server that stalls",
+    "goal": "Give a streamed model call separate first-token and total timeouts, with a retry policy that only retries what is worth retrying.",
     "steps": [
-      "Write a wrapper function around an LLM API call that enforces a hard timeout limit.",
-      "Implement exponential backoff logic to catch rate limit errors and wait before trying again.",
-      "Add a maximum retry count to stop infinite loops when the API is completely down.",
-      "Test your wrapper by mocking network failures and verifying it recovers cleanly."
+      "Write a small FastAPI mock that streams tokens and can be told to stall before the first token, stall mid-stream, or return 429, 503 or 400.",
+      "Call it with a streaming client that enforces a short time-to-first-token timeout and a longer total timeout, using asyncio.timeout or httpx timeouts.",
+      "Set the SDK's own max_retries to 0, then retry 429 and 5xx with exponential backoff and jitter, honor retry-after, and never retry 400s.",
+      "Run each failure mode 20 times and log attempts, total wait and the final outcome for each."
     ],
     "skills": [
-      "Production",
-      "Error Handling",
-      "Python"
+      "Python",
+      "asyncio",
+      "streaming",
+      "error handling"
     ],
-    "time": "under an hour",
-    "stretch": "Add a fallback mechanism that switches to a secondary backup model provider if the primary provider fails all retries."
+    "time": "an afternoon",
+    "stretch": "Add a retry budget shared across all calls, so that when more than 10 percent of recent requests are retries, new failures fail fast instead."
   },
   "retrieval-metrics": {
-    "title": "Calculate MRR and Recall@K for a mini RAG pipeline",
-    "goal": "Write a evaluation script that computes retrieval performance metrics against a labeled ground-truth dataset.",
+    "title": "Calculate MRR and recall@k for a mini RAG pipeline",
+    "goal": "Write an evaluation script that computes retrieval metrics against a labeled set of queries.",
     "steps": [
-      "Create a test set of five queries, each paired with the exact ID of the correct document that should be retrieved.",
-      "Run your retrieval system to return the top 5 document IDs for each test query.",
-      "Write functions to calculate Recall@5 and Mean Reciprocal Rank (MRR) across your test queries.",
-      "Print the final metric scores to the console."
+      "Create a test set of 30 or more queries, each paired with the IDs of its relevant chunks, giving some queries two or three relevant IDs.",
+      "Run your retriever and save the top 10 chunk IDs for each query.",
+      "Write functions for recall@5, hit rate@5 and mean reciprocal rank (MRR), and note where recall and hit rate differ.",
+      "Change one retrieval setting, such as chunk size, and print the metrics before and after, broken down by query type."
     ],
     "skills": [
       "RAG",
-      "Metrics",
+      "retrieval metrics",
       "Python"
     ],
-    "time": "under an hour",
-    "stretch": "Plot a graph showing how Recall changes as you increase K from 1 to 10."
+    "time": "an afternoon",
+    "stretch": "Grade relevance from 0 to 3 for a subset of queries, add nDCG@5, and plot recall as k goes from 1 to 10."
   },
   "reward-hacking": {
     "title": "Catch a judge being gamed",
@@ -1647,24 +1680,25 @@
       "data analysis"
     ],
     "time": "an afternoon",
-    "stretch": "Fine-tune a tiny model with the gamed judge as the reward and watch it learn the manipulation on its own."
+    "stretch": "Use the gamed judge as the reward function for a short TRL GRPOTrainer run on a tiny model and watch it learn the manipulation on its own."
   },
   "rlhf": {
-    "title": "Fine-tune a model using direct preference optimization",
-    "goal": "Take a base model and use a preference dataset to align its outputs using DPO (Direct Preference Optimization).",
+    "title": "Train a small reward model and see what it rewards",
+    "goal": "Build the reward-model half of RLHF from preference pairs and find out which surface features it pays for.",
     "steps": [
-      "Download a small public preference dataset containing prompt, chosen, and rejected response pairs.",
-      "Set up a training script using a library like TRL or Hugging Face Trainer configured for DPO.",
-      "Run a short training job on a low-cost cloud GPU instance using parameter-efficient fine-tuning (LoRA).",
-      "Compare the outputs of the base model versus your aligned model on sample prompts."
+      "Load a few thousand chosen and rejected pairs from a public preference dataset such as trl-lib/ultrafeedback_binarized.",
+      "Train a reward model on top of a small instruct model such as Qwen2.5-0.5B-Instruct with TRL's RewardTrainer and LoRA on a free Colab or Kaggle GPU.",
+      "Measure accuracy on held-out pairs, meaning how often the chosen answer scores above the rejected one.",
+      "Take 20 good answers, make variants that are longer, more apologetic or bullet-formatted without changing the facts, and chart how the reward score moves."
     ],
     "skills": [
-      "Fine-Tuning",
-      "Alignment",
-      "PyTorch"
+      "Hugging Face TRL",
+      "reward modeling",
+      "Python",
+      "evals"
     ],
     "time": "a weekend",
-    "stretch": "Format your own custom preference dataset from logged chat thumbs-up and thumbs-down clicks."
+    "stretch": "Use the reward model in a short policy-optimization run with TRL (for example GRPOTrainer) on a tiny instruct model and check whether the policy picks up the features you found."
   },
   "rubric-design": {
     "title": "Rewrite a vague rubric into binary checks and measure agreement",
@@ -1672,41 +1706,42 @@
     "steps": [
       "Collect thirty real or realistic outputs from a task you run and label each one good or bad yourself, with a one-line reason.",
       "Write five binary criteria in concrete language that would have caught the bad ones.",
-      "Run an LLM judge over the thirty outputs with both the original one-to-ten rubric and the new binary rubric.",
-      "Compute agreement with your labels for each rubric and note which criterion the judge gets wrong most."
+      "Run a current small judge model, such as Claude Haiku 4.5 or GPT-5 mini, over the thirty outputs with both the original one-to-ten rubric and the new binary rubric.",
+      "For each rubric, compute the true-positive and true-negative rates against your labels (or Cohen's kappa) and note which criterion the judge gets wrong most."
     ],
     "skills": [
       "LLM-as-judge",
-      "Labelling",
+      "Labeling",
       "Python"
     ],
     "time": "an afternoon",
     "stretch": "Add two deliberately borderline outputs and tighten the wording of whichever criterion splits on them."
   },
   "semantic-caching": {
-    "title": "Build a semantic cache to save API costs",
-    "goal": "Create a caching layer that returns previous LLM answers when a new prompt is semantically similar to an old one.",
+    "title": "Build a semantic cache with a measured threshold",
+    "goal": "Put a cache in front of an LLM call that returns earlier answers for rephrased questions, with a threshold you picked from labeled data.",
     "steps": [
-      "Set up a local vector store or SQLite database to hold queries, embeddings, and responses.",
-      "When a new user query arrives, generate its embedding vector.",
-      "Search your cache for an existing query with a cosine similarity score above 0.92.",
-      "Return the cached response if a match is found; otherwise, call the LLM and save the new pair."
+      "Store each query, its embedding, the prompt version, the model name and the response in SQLite, using a free local embedding model such as sentence-transformers all-MiniLM-L6-v2.",
+      "Write thirty query pairs from one domain and label each pair same or different, including near misses such as \"delete my account\" and \"delete my team account\".",
+      "Compute the similarity for every pair and pick the lowest threshold that gives no wrong hits on the labeled set.",
+      "On each new query, look up the closest cached query with the same prompt version and model; return its answer above the threshold, otherwise call the LLM and save the result."
     ],
     "skills": [
       "Embeddings",
       "Caching",
-      "Vector Search"
+      "Vector search",
+      "Python"
     ],
     "time": "an afternoon",
-    "stretch": "Track and log the estimated dollar amount saved by the cache across fifty repeated or rephrased test queries."
+    "stretch": "Replay fifty rephrased test queries and log hit rate, wrong hits found by hand, and estimated dollars saved."
   },
   "similarity-search": {
     "title": "Build a local semantic search engine from scratch",
     "goal": "Index a folder of text files and search them by meaning using local embeddings and cosine similarity.",
     "steps": [
       "Write a script to read text files from a local folder and split them into paragraph chunks.",
-      "Generate vector embeddings for each chunk using a free local embedding model.",
-      "Store the vectors and text chunks in a simple numpy array or a local vector database.",
+      "Generate embeddings for each chunk with a free local model, such as all-MiniLM-L6-v2 through the sentence-transformers library.",
+      "Store the vectors in a NumPy array and the text chunks in a parallel list, saved to disk so you only embed once.",
       "Take a text query, embed it, compute cosine similarity against all chunks, and print the top matches."
     ],
     "skills": [
@@ -1719,18 +1754,18 @@
   },
   "skill-library": {
     "title": "Build a three-skill library with a router",
-    "goal": "Package three small procedures as named skills with descriptions and tests, and let a model pick the right one per request.",
+    "goal": "Package three small procedures as SKILL.md folders and let a model load the right one per request.",
     "steps": [
-      "Write three skills as folders, each with a prompt file, a list of allowed tools and three test inputs with expected outputs.",
-      "Write a loader that reads every skill's name and one-line description into a menu.",
-      "Ask the model to choose a skill for an incoming request, then run that skill's prompt with only its tools.",
-      "Write a test runner that executes every skill's test inputs and reports pass or fail per skill."
+      "Write three skills as folders, each with a SKILL.md file whose frontmatter holds a name and a one-line description, followed by the full instructions.",
+      "Write a loader that reads only the name and description of every skill into a short menu that goes in the system prompt.",
+      "When a request arrives, ask the model which skills it needs, then add the full body of each chosen SKILL.md to the context and run the task.",
+      "Add three test inputs with expected properties per skill and a runner that reports pass or fail per skill."
     ],
     "skills": [
-      "prompt design",
+      "Prompt design",
       "Python",
-      "testing",
-      "file layout"
+      "Testing",
+      "File layout"
     ],
     "time": "a day",
     "stretch": "Version each skill and have the runner diff outputs between the current and previous version on the same test inputs."
@@ -1739,9 +1774,9 @@
     "title": "Solve one task three ways",
     "goal": "Implement the same text classification with rules, a trained model and a prompt, then compare them.",
     "steps": [
-      "Choose a small labelled dataset such as spam versus not spam.",
+      "Choose a small labeled dataset, such as the SMS Spam Collection, and split it into train and test sets.",
       "Write a rule-based classifier with keyword lists and regexes.",
-      "Train a logistic regression on the same training split.",
+      "Train a scikit-learn logistic regression on TF-IDF features from the same training split.",
       "Write a prompt for a hosted LLM and run it zero-shot on the test split.",
       "Compare accuracy, cost per thousand items, and how long each took to change when you add a new category."
     ],
@@ -1754,18 +1789,18 @@
     "stretch": "Write a short decision note on which approach you would ship and under what conditions you would switch."
   },
   "speculative-decoding": {
-    "title": "Build a mini speculative decoding script",
-    "goal": "Write a script that uses a small draft model to guess tokens and a large model to verify them in one pass.",
+    "title": "Build a mini speculative decoding loop",
+    "goal": "Write a greedy speculative decoding loop with a small draft model and a larger target model, and check it against the built-in version.",
     "steps": [
-      "Load a tiny language model and a base language model using Hugging Face transformers.",
-      "Write a loop where the small model generates a short draft of upcoming tokens.",
-      "Pass the draft sequence through the large model in a single forward pass to check acceptance.",
-      "Compare output speeds against standard autoregressive generation."
+      "Load a small draft model and a larger target model from the same family with Hugging Face transformers, such as Qwen2.5-0.5B-Instruct and Qwen2.5-3B-Instruct, so they share a tokenizer.",
+      "Write a loop where the draft model greedily proposes four tokens.",
+      "Run the target model once over the prompt plus the draft, keep drafted tokens up to the first one the target would not have chosen, and append the target's own token at that point.",
+      "Confirm the output matches plain greedy generation from the target, then compare tokens per second with it and with transformers' built-in generate(assistant_model=...)."
     ],
     "skills": [
       "Python",
       "Hugging Face",
-      "Inference Optimization"
+      "Inference optimization"
     ],
     "time": "an afternoon",
     "stretch": "Implement a threshold check to dynamically adjust draft length based on how often the draft model guesses correctly."
@@ -1774,7 +1809,7 @@
     "title": "Build a local voice memo transcriber",
     "goal": "Create a command-line tool that turns local audio files into written transcripts using Whisper.",
     "steps": [
-      "Install OpenAI-Whisper and ffmpeg on your local machine.",
+      "Install ffmpeg and the openai-whisper or faster-whisper Python package on your machine.",
       "Write a Python script that accepts an audio file path as an argument.",
       "Process the audio with a local Whisper model to generate text with timestamps.",
       "Save the resulting transcript to a clean markdown file."
@@ -1782,7 +1817,7 @@
     "skills": [
       "Python",
       "Whisper",
-      "Audio Processing"
+      "Audio processing"
     ],
     "time": "under an hour",
     "stretch": "Add speaker diarization using pyannote.audio to separate different voices in a meeting recording."
@@ -1791,10 +1826,10 @@
     "title": "Build a stop-sequence tester",
     "goal": "Measure how much output and latency a stop sequence saves on a real prompt, and how often it fires early.",
     "steps": [
-      "Write a prompt that tends to produce a trailing section you do not want, such as a sign-off.",
-      "Run fifty generations without a stop sequence and record tokens and time per request.",
-      "Run the same fifty with the section header as a stop sequence and record the savings.",
-      "Scan both sets for cases where the stop string appeared inside wanted content."
+      "Write a prompt that tends to produce a trailing section you do not want, such as a \"Sources:\" list or a sign-off.",
+      "Run fifty generations without a stop sequence and record output tokens, time and finish reason per request.",
+      "Run the same fifty with the section header as a stop sequence and record the savings and how many ended with the stop-sequence finish reason.",
+      "Scan both sets for cases where the stop string appeared inside wanted content and cut it short."
     ],
     "skills": [
       "Python",
@@ -1816,19 +1851,19 @@
     "skills": [
       "FastAPI",
       "JavaScript",
-      "Server-Sent Events"
+      "Server-sent events"
     ],
     "time": "an afternoon",
-    "stretch": "Add a typing indicator that fades out once the first token arrives and a smooth auto-scroll effect."
+    "stretch": "Kill the server mid-response and make the client keep the partial answer and show a retry button."
   },
   "structured-output": {
     "title": "Build an invoice data extractor",
     "goal": "Extract vendor names, dates, and line items from messy invoices into a strict JSON schema.",
     "steps": [
-      "Define a Pydantic model representing the expected schema for the invoice data.",
-      "Configure an LLM client to enforce structured output using the Pydantic schema.",
-      "Write a script that sends sample invoice text to the model.",
-      "Validate that the returned JSON matches the required schema without parsing errors."
+      "Define a Pydantic model for the invoice, with nullable fields for anything that may be missing.",
+      "Call a model with schema enforcement turned on, using the structured-output parse helper in the OpenAI or Anthropic SDK, or the Instructor library.",
+      "Run it over ten sample invoices, including one long enough to hit a low max-tokens limit.",
+      "Check the finish reason before parsing, validate each result with Pydantic, and compare the extracted values with the invoices by hand."
     ],
     "skills": [
       "Python",
@@ -1836,16 +1871,16 @@
       "JSON Schema"
     ],
     "time": "under an hour",
-    "stretch": "Handle schema validation failures gracefully by feeding the error back to the model for self-correction."
+    "stretch": "Handle validation failures by feeding the error back to the model for one bounded retry, and log how often it succeeds."
   },
   "supervised-fine-tuning": {
-    "title": "Fine-tune a model on custom instructions",
-    "goal": "Train an open-weights model on a small dataset of custom prompt-response pairs using QLoRA.",
+    "title": "Fine-tune a small model on custom instructions",
+    "goal": "Train a small open-weights model on a few hundred prompt-response pairs with QLoRA and compare it with the base model.",
     "steps": [
-      "Format a small CSV dataset of input prompts and target responses into JSONL.",
-      "Set up an Unsloth or Hugging Face training script with 4-bit quantization.",
-      "Run the fine-tuning loop for a few epochs on a cloud GPU notebook.",
-      "Test the trained model against the base model on held-out prompts."
+      "Write or collect two to three hundred reviewed prompt-response pairs, save them as JSONL in chat format, and hold out thirty for testing.",
+      "Load a small instruct model such as Qwen2.5-1.5B-Instruct or Llama 3.2 1B in 4-bit with Unsloth or Hugging Face TRL's SFTTrainer, using the model's own chat template and loss on response tokens only.",
+      "Train a LoRA adapter for one to three epochs on a free Colab or Kaggle GPU.",
+      "Generate answers for the held-out prompts from the tuned and base models and compare them side by side."
     ],
     "skills": [
       "PyTorch",
@@ -1853,15 +1888,15 @@
       "Hugging Face"
     ],
     "time": "a day",
-    "stretch": "Evaluate the fine-tuned model against the base model using an automated LLM-as-a-judge scoring script."
+    "stretch": "Evaluate the fine-tuned model against the base model using an automated LLM-as-judge scoring script."
   },
   "synthetic-eval-data": {
     "title": "Grow a tiny eval set with a generator and a filter",
-    "goal": "Turn ten hand-written test cases into two hundred usable ones and measure how many survive filtering.",
+    "goal": "Turn ten hand-written cases into two hundred candidates and measure how many survive filtering.",
     "steps": [
-      "Write ten real test cases for a task you care about, each with an input and a short note on what a good answer must contain.",
+      "Write ten real test cases for a retrieval or tool-using task you care about, each with an input and a short note on what a good answer must contain.",
       "Prompt a model to produce twenty variations of each case that change names, numbers and phrasing while keeping the required answer.",
-      "Deduplicate near-identical cases with an embedding similarity threshold and drop any case the model answers correctly in a zero-shot sanity run.",
+      "Deduplicate near-identical cases with an embedding similarity threshold, then drop cases the model answers correctly with the retrieved context or tools removed, since they do not test the system.",
       "Hand-grade thirty surviving cases and record how many were unusable."
     ],
     "skills": [
@@ -1874,52 +1909,52 @@
     "stretch": "Compare the pass rate on the synthetic set with the pass rate on the ten real cases and explain any gap."
   },
   "system-prompt": {
-    "title": "Build a persona-constrained support bot",
-    "goal": "Write a system prompt that forces an LLM to follow strict rules, tone, and formatting constraints.",
+    "title": "Write and test a system prompt for a travel booking assistant",
+    "goal": "Write a system prompt with clear rules, tone and format for a travel assistant, and test it against inputs designed to break it.",
     "steps": [
-      "Draft a multi-section system prompt detailing persona, forbidden topics, and output structure.",
-      "Write a test suite of ten edge-case user inputs designed to break the rules.",
-      "Iterate on the prompt wording to patch loopholes discovered during testing.",
-      "Bundle the system prompt into a simple chat script."
+      "Draft a system prompt with sections for role, rules (for example: never quote a price that is not in the provided fare data, answer in the user's language), tone and output format.",
+      "Write ten edge-case user inputs designed to break the rules, including a long conversation where a rule-breaking request comes on turn twelve.",
+      "Run each input through a cheap model and record which rules were broken.",
+      "Reword, reorder or cut rules to fix the failures, and rerun all ten after every change."
     ],
     "skills": [
-      "Prompt Engineering",
+      "Prompt engineering",
       "Testing",
       "Python"
     ],
-    "time": "under an hour",
+    "time": "an afternoon",
     "stretch": "Add automated assertions in your test script to check if model responses violate any system rules."
   },
   "temperature": {
-    "title": "Build a temperature comparison visualizer",
-    "goal": "Generate the same creative sentence at various temperature settings to visualize output variance.",
+    "title": "Build a temperature comparison sweep",
+    "goal": "Generate the same prompt at several temperature settings and measure how much the outputs vary.",
     "steps": [
-      "Write a Python script that calls an LLM API multiple times with a creative prompt.",
-      "Iterate temperature values from 0.0 to 1.5 in fixed increments.",
-      "Collect responses for each temperature setting and print them side by side.",
-      "Observe how low values repeat deterministic text while high values introduce novel phrasing."
+      "Pick a model that still accepts temperature, such as a small local model through Ollama (for example Llama 3.2 3B or Qwen2.5 3B), or an API model whose docs list the parameter.",
+      "Write a Python script that sends one creative prompt and one extraction prompt five times each at every setting from 0.0 to the provider's maximum (1.0 on Anthropic where accepted, 2.0 on OpenAI and Gemini; 2.0 is a sensible top end for Ollama) in steps of 0.25.",
+      "Print the responses for each setting side by side and count how many distinct outputs each setting produced.",
+      "Note where the extraction prompt starts returning different field values and where the creative prompt turns incoherent."
     ],
     "skills": [
       "Python",
-      "API Integration",
+      "Ollama",
       "Sampling"
     ],
     "time": "under an hour",
-    "stretch": "Calculate and plot the token overlap or embedding distance between outputs across different temperatures."
+    "stretch": "Calculate and plot the embedding distance between outputs at each temperature."
   },
   "text-to-speech": {
     "title": "Build a text-to-speech reading assistant",
-    "goal": "Convert a local text file into an audio podcast using an open-source text-to-speech engine.",
+    "goal": "Convert a local text file into a single audio file using an open-weights text-to-speech model that runs on your machine.",
     "steps": [
-      "Install a Python library like Kokoro or edge-tts.",
-      "Write a script that reads a text file and splits it into manageable sentence chunks.",
-      "Loop through the chunks to synthesize speech audio files.",
-      "Concatenate the audio chunks into a single playable MP3 file."
+      "Install a local open-weights TTS model such as Kokoro (the kokoro Python package) or Piper, plus ffmpeg.",
+      "Write a script that reads a text file, rewrites numbers, units and abbreviations into speakable words, and splits it into sentence chunks.",
+      "Synthesize each chunk to a WAV file and time how long the first chunk takes.",
+      "Join the chunks into one MP3 with ffmpeg or pydub and listen for mispronunciations."
     ],
     "skills": [
       "Python",
-      "Audio Synthesis",
-      "File I/O"
+      "Audio synthesis",
+      "Text normalization"
     ],
     "time": "under an hour",
     "stretch": "Add multi-voice support by assigning different speakers to alternating paragraphs in the text."
@@ -1929,13 +1964,13 @@
     "goal": "Measure tokens per second and requests per second under concurrent load against a local endpoint.",
     "steps": [
       "Write an asynchronous Python script using asyncio and httpx to send concurrent requests.",
-      "Simulate multiple users sending prompts to a local vLLM or Ollama instance.",
+      "Simulate multiple users sending prompts to a local vLLM server, or to Ollama with OLLAMA_NUM_PARALLEL raised above its default.",
       "Track total generation time, output token counts, and error rates.",
       "Calculate aggregate throughput metrics across all concurrent workers."
     ],
     "skills": [
       "Python",
-      "AsyncIO",
+      "asyncio",
       "Benchmarking"
     ],
     "time": "an afternoon",
@@ -1945,14 +1980,14 @@
     "title": "Build a latency tracker for LLM requests",
     "goal": "Measure and log the time elapsed between sending a prompt and receiving the first generated token.",
     "steps": [
-      "Write a script that records a high-resolution timestamp right before sending an API request.",
-      "Listen to the streaming response chunk stream using an async client.",
-      "Record a second timestamp upon receiving the very first text chunk.",
-      "Compute the difference and print the Time to First Token (TTFT) in milliseconds."
+      "Write a Python script that records time.perf_counter() right before sending a streaming request through the OpenAI or Anthropic SDK, or to a local Ollama model.",
+      "Record a second timestamp at the first streamed event of any kind, and a third at the first chunk that contains visible answer text.",
+      "Print both delays in milliseconds, so thinking time on reasoning models shows up as the gap between them.",
+      "Repeat twenty times per prompt and report p50 and p95."
     ],
     "skills": [
       "Python",
-      "Performance Profiling",
+      "Performance profiling",
       "Networking"
     ],
     "time": "under an hour",
@@ -1970,7 +2005,7 @@
     "skills": [
       "Python",
       "BPE",
-      "Text Processing"
+      "Text processing"
     ],
     "time": "an afternoon",
     "stretch": "Add regex pre-tokenization rules to prevent the tokenizer from merging across punctuation marks, matching real-world behavior."
@@ -1979,14 +2014,14 @@
     "title": "Build a token-budget cost calculator",
     "goal": "Create a command-line tool that estimates API costs and tracks character-to-token ratios across different model tokenizers.",
     "steps": [
-      "Install official tokenizers libraries for popular open and proprietary models.",
-      "Write a function to count tokens for any input text file.",
-      "Calculate estimated input and output costs based on current pricing tiers.",
-      "Output a summary table comparing token counts across different models."
+      "Count tokens with tiktoken for OpenAI models, Hugging Face tokenizers for open-weights models, and the provider's count-tokens endpoint for Claude and Gemini.",
+      "Write a function that counts tokens for any input text file with each of those methods.",
+      "Put current per-million input and output prices for each model in a small config file and estimate the cost of the file as input plus an assumed output length.",
+      "Print a table comparing token counts, characters per token and estimated cost across models."
     ],
     "skills": [
       "Python",
-      "API Pricing",
+      "API pricing",
       "CLI"
     ],
     "time": "under an hour",
@@ -1996,44 +2031,45 @@
     "title": "Build a CLI assistant with a calculator tool",
     "goal": "Create a Python script where an LLM decides when to call a local math function to answer user questions.",
     "steps": [
-      "Define a Python function for safe arithmetic evaluation.",
-      "Configure the LLM client schema with the function definition.",
-      "Send a user prompt, parse the model's tool call JSON response, and run your function.",
+      "Write a Python calculator function that parses expressions with the ast module instead of eval, so it only allows numbers and arithmetic operators.",
+      "Describe the function with a JSON Schema in the tools parameter of the OpenAI or Anthropic SDK, or a local Ollama model that supports tools.",
+      "Send a user prompt, read the tool call the model returns, validate its arguments and run your function.",
       "Send the function result back to the model to generate the final answer."
     ],
     "skills": [
       "Python",
       "JSON Schema",
-      "Function Calling"
+      "Function calling"
     ],
-    "time": "an afternoon",
-    "stretch": "Add a second tool that fetches current weather from a free public API and let the model choose between tools."
+    "time": "under an hour",
+    "stretch": "Add a second tool that fetches current weather from the free Open-Meteo API and let the model choose between tools."
   },
   "tool-result-budgets": {
     "title": "Add a spend meter to an agent loop",
-    "goal": "Wrap an existing tool-calling loop so it tracks calls, tokens and seconds, and stops with a summary when any cap is exceeded.",
+    "goal": "Wrap a tool-calling loop so it trims oversized tool results and stops with a summary when any run cap is exceeded.",
     "steps": [
-      "Write a small agent loop with two tools, such as read a file and search a folder.",
+      "Write a small agent loop with two tools, such as read a file and search a folder, on any model that supports tool calling.",
+      "Cap each tool result at a fixed token count; above it, return the first part plus a note saying how to request the next page.",
       "Add a budget object with caps for tool calls, total tokens and wall-clock seconds, checked before every call.",
       "When a cap is hit, have the model write a one-paragraph summary of progress and return it instead of continuing.",
       "Give the agent a task that cannot be finished and confirm it stops at the cap every time."
     ],
     "skills": [
       "Python",
-      "tool calling",
-      "cost tracking"
+      "Tool calling",
+      "Cost tracking"
     ],
     "time": "an afternoon",
     "stretch": "Log which tool consumed the most budget per run and plot the distribution across fifty runs."
   },
   "top-p-sampling": {
-    "title": "Build a custom token sampler script",
-    "goal": "Write a raw Python script that takes a list of next-token probabilities and applies top-p filtering.",
+    "title": "Build a top-p sampler from scratch",
+    "goal": "Write a Python function that takes next-token probabilities and applies top-p filtering before sampling.",
     "steps": [
-      "Create a dictionary of dummy tokens and their floating-point probabilities.",
+      "Create a dictionary of dummy tokens and their probabilities that sum to 1.",
       "Sort the tokens in descending order of probability.",
-      "Calculate cumulative probabilities and slice off tokens once they exceed threshold p.",
-      "Renormalize the remaining probabilities and sample a token using random choices."
+      "Keep tokens up to and including the first one that takes the cumulative probability to p or above, and drop the rest.",
+      "Renormalize the kept probabilities, sample a token with NumPy, and test the edge case where the top token alone exceeds p."
     ],
     "skills": [
       "Python",
@@ -2041,7 +2077,7 @@
       "NumPy"
     ],
     "time": "under an hour",
-    "stretch": "Combine both temperature scaling and top-p filtering into a single sampling function with adjustable parameters."
+    "stretch": "Combine temperature scaling and top-p filtering into one sampling function and run it on real logits from a small Hugging Face model."
   },
   "tracing": {
     "title": "Build a lightweight request tracer",
@@ -2061,13 +2097,13 @@
     "stretch": "Render the recorded execution traces as an interactive collapsible tree view in a local HTML page."
   },
   "trajectory-evals": {
-    "title": "Score an agent's path, not just its answer",
+    "title": "Score an agent's path as well as its answer",
     "goal": "Record tool-call traces from a small agent and write checks that fail on bad paths even when the answer is right.",
     "steps": [
-      "Build or reuse a small agent with three tools, one of which is destructive, such as delete or send.",
-      "Log every tool call with its arguments and order into a JSON trace per run.",
-      "Write checks over the trace that fail on any destructive call the task did not require, more than ten steps, or a write before a read.",
-      "Run twenty tasks and report path failures separately from answer failures."
+      "Build or reuse a small agent with three tools over a JSON file of records, one of which is destructive, such as delete.",
+      "Log every tool call with its arguments and order into a JSON trace per run, and snapshot the records before and after.",
+      "Write checks that fail on unexpected changes in the final records, on any destructive call the task did not require, on more than ten steps, or on a write before a read.",
+      "Run twenty tasks and report final-state failures, path failures and answer failures separately."
     ],
     "skills": [
       "Agents",
@@ -2080,37 +2116,37 @@
   },
   "transformer": {
     "title": "Build a tiny self-attention module",
-    "goal": "Implement scaled dot-product attention from scratch using NumPy to understand how tokens interact.",
+    "goal": "Implement causal scaled dot-product attention from scratch using NumPy to understand how tokens interact.",
     "steps": [
       "Create random query, key, and value matrices for a small sequence of token vectors.",
       "Compute the dot product of queries and keys to get raw attention scores.",
-      "Scale the scores by the square root of the head dimension and apply softmax.",
+      "Scale the scores by the square root of the head dimension, mask out future positions, and apply softmax.",
       "Multiply the attention weights by the value matrix to produce context-aware vectors."
     ],
     "skills": [
       "NumPy",
-      "Linear Algebra",
-      "Neural Networks"
+      "Linear algebra",
+      "Neural networks"
     ],
-    "time": "a day",
+    "time": "an afternoon",
     "stretch": "Extend the single-head attention function into multi-head attention by splitting the hidden dimension."
   },
   "turn-detection": {
-    "title": "Build an audio silence turn detector",
-    "goal": "Write a Python script that monitors a microphone stream and flags when a user stops speaking.",
+    "title": "Build a VAD-based turn detector",
+    "goal": "Write a Python script that listens to a microphone and flags when the speaker has finished a turn.",
     "steps": [
-      "Capture live audio chunks in Python using a basic audio library.",
-      "Calculate the Root Mean Square amplitude for each incoming audio buffer.",
-      "Track consecutive silent chunks against a threshold time limit.",
-      "Trigger a callback function once the silence duration confirms a completed turn."
+      "Capture 16 kHz microphone audio in 32-millisecond chunks with the sounddevice library.",
+      "Run each chunk through Silero VAD to mark it as speech or non-speech.",
+      "Start a timer when speech stops and declare end of turn after a configurable silence timeout, such as 600 milliseconds.",
+      "Read a sixteen-digit number aloud in groups of four and tune the timeout until it stops firing between groups, noting how much delay that adds."
     ],
     "skills": [
-      "Audio Processing",
+      "Audio processing",
       "Streaming",
       "Python"
     ],
     "time": "an afternoon",
-    "stretch": "Integrate a lightweight Voice Activity Detection library to distinguish human speech from background noise."
+    "stretch": "Make the timeout depend on what the agent just asked, longer after \"read me your card number\" and shorter after a yes-or-no question."
   },
   "user-feedback-loops": {
     "title": "Build an LLM output thumbs rating app",
@@ -2118,67 +2154,70 @@
     "steps": [
       "Build a simple web interface with an input box and output display.",
       "Add thumbs-up and thumbs-down buttons next to each generated response.",
-      "Save the prompt, response, rating, and timestamp to a local JSON file.",
+      "Save the prompt, response, rating, timestamp and any regenerate or copy clicks to a local SQLite table.",
       "Write a summary script that prints out prompts that received negative ratings."
     ],
     "skills": [
       "FastAPI",
       "HTML",
-      "Data Logging"
+      "Data logging"
     ],
     "time": "an afternoon",
     "stretch": "Add a text input field for optional user comments when a negative rating is submitted."
   },
   "vector-database": {
-    "title": "Build a pure Python vector search engine",
-    "goal": "Write a lightweight script that stores float vectors and performs cosine similarity search without external DB software.",
+    "title": "Index, filter and update embeddings in pgvector or Qdrant",
+    "goal": "Load fifty thousand embeddings into a real vector store, query it with a tenant filter, and measure index recall against brute force.",
     "steps": [
-      "Generate or load a set of sample text embeddings.",
-      "Write a cosine similarity function using basic vector math.",
-      "Implement a search function that compares a query vector against all stored vectors.",
-      "Return the top K closest vectors along with their similarity scores."
+      "Run pgvector in Docker (or Qdrant's free local image) and load about fifty thousand chunk embeddings with a document ID and a tenant tag on each.",
+      "Build an HNSW index and write a query that returns the top ten matches restricted to one tenant inside the query itself.",
+      "Edit one source document, delete its old chunks and re-embed only that document, then confirm a query returns the new text.",
+      "Run one hundred queries both through the index and by brute force, and report recall at ten and query latency."
+    ],
+    "skills": [
+      "SQL",
+      "Embeddings",
+      "Docker",
+      "Python"
+    ],
+    "time": "a day",
+    "stretch": "Raise the HNSW search breadth setting (ef_search in pgvector, ef in Qdrant) in steps and plot recall against latency."
+  },
+  "voice-agents": {
+    "title": "Build a mic-in, speech-out voice loop",
+    "goal": "Talk to an LLM through your microphone and hear it answer, with the delay of each stage printed after every turn.",
+    "steps": [
+      "Capture microphone audio with sounddevice and end the turn after about 700 milliseconds of non-speech from Silero VAD.",
+      "Transcribe the turn locally with faster-whisper (the small or base model).",
+      "Stream the reply from an LLM and send the first complete sentence to a local TTS model such as Kokoro or Piper while the rest is still generating.",
+      "Print the end-of-turn wait, transcription time, LLM time to first token and TTS time to first audio, plus the total voice-to-voice delay."
     ],
     "skills": [
       "Python",
-      "Vector Math",
-      "Search"
+      "Speech-to-text",
+      "Text-to-speech",
+      "Streaming",
+      "Latency"
     ],
-    "time": "under an hour",
-    "stretch": "Add metadata filtering so you can restrict searches to items matching a specific category tag."
-  },
-  "voice-agents": {
-    "title": "Build a text-to-speech voice loop",
-    "goal": "Create a local script that takes typed input, sends it to an LLM, and speaks the response aloud.",
-    "steps": [
-      "Set up an API client for text generation.",
-      "Integrate an offline text-to-speech library like pyttsx3 or system speech tools.",
-      "Write a loop that reads user input from the terminal, gets the LLM reply, and speaks it.",
-      "Handle basic conversational history so the agent remembers prior statements."
-    ],
-    "skills": [
-      "Speech Synthesis",
-      "CLI",
-      "APIs"
-    ],
-    "time": "an afternoon",
-    "stretch": "Add speech-to-text input so you can talk to the agent through your microphone instead of typing."
+    "time": "a weekend",
+    "stretch": "Rebuild the same loop on Pipecat or LiveKit Agents, add barge-in so speaking stops playback, and compare the latency numbers."
   },
   "workflows-vs-agents": {
-    "title": "Compare a scripted pipeline to a loop-based agent",
-    "goal": "Build a fixed multi-step text summarizer, then refactor it into an agent that decides when to stop.",
+    "title": "Compare a fixed pipeline with an agent on the same tickets",
+    "goal": "Triage thirty IT helpdesk tickets once with a fixed classify-route-draft pipeline and once with a tool-using agent, and compare them.",
     "steps": [
-      "Write a Python script that chains two prompts together in a fixed sequence for summarization.",
-      "Add a conditional router step to the script based on the model's first output.",
-      "Convert the structure into a dynamic loop where the LLM decides its own next tool call.",
-      "Compare the predictability, token cost, and failure modes of both approaches."
+      "Write thirty short helpdesk tickets covering password resets, access requests, hardware faults, software installs and a few that do not fit any category.",
+      "Build the workflow: one call classifies the ticket into a category, your code routes it to a fixed handler prompt for that category, and one call drafts the reply.",
+      "Build an agent with the same handlers exposed as tools, a loop where the model picks the next tool call, and a cap of eight steps.",
+      "Run both on all thirty tickets and compare accuracy, tokens, latency and how often two runs of the same ticket took different paths."
     ],
     "skills": [
-      "Pipeline Design",
-      "Control Flow",
-      "State Management",
+      "Pipeline design",
+      "Tool calling",
+      "Control flow",
       "Evaluation"
     ],
     "time": "an afternoon",
-    "stretch": "Log the exact prompt tokens and execution time for both designs across fifty test inputs to find the cost-reliability tradeoff."
+    "stretch": "Add the agent only as a fallback for tickets the classifier marks as other, and measure whether the hybrid beats both."
   }
 }

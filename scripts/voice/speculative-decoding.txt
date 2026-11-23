@@ -2,4 +2,4 @@ Speculative decoding speeds up generation by letting a cheap model guess ahead a
 
 It works because ordinary decoding wastes the hardware. Generation is limited by memory reads, not arithmetic, so checking five tokens costs little more than producing one. And the output doesn't get worse; it matches what the large model would have produced.
 
-One team's internal coding assistant streamed about thirty tokens a second. A small draft model from the same family pushed code completions close to seventy, while free-form chat gained much less. At peak, with large batches, the gain nearly vanished. So measure acceptance rate and latency on your real traffic.
+The gains depend on the traffic. Predictable text like code completions accepts many drafted tokens and can come close to doubling speed, while free-form chat gains less. At peak load, with large batches, the gain can nearly vanish. So measure acceptance rate and latency on your real traffic.

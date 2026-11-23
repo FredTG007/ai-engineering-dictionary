@@ -3,21 +3,21 @@ title: Retrieval Metrics
 description: Scores such as recall@k, MRR and nDCG that measure whether retrieval returns the right documents near the top.
 difficulty: intermediate
 interview: "After a chunking change, your RAG answer scores dropped but nobody can say whether retrieval or generation got worse. Which retrieval metrics would you compute, and on what data?"
-interviewAnswer: "Covers a labeled set of queries with known relevant chunks, recall@k at the cutoff actually sent to the model, MRR for how high the first relevant result ranks, nDCG for graded relevance, comparing before and after, and slicing by query type."
+interviewAnswer: "A strong answer starts from a labeled set of queries with known relevant chunks, recall@k at the cutoff actually sent to the model, MRR for how high the first relevant result ranks, nDCG for graded relevance, comparing before and after, and slicing by query type."
 buildThis:
-  title: "Calculate MRR and Recall@K for a mini RAG pipeline"
-  goal: Write a evaluation script that computes retrieval performance metrics against a labeled ground-truth dataset.
+  title: "Calculate MRR and recall@k for a mini RAG pipeline"
+  goal: Write an evaluation script that computes retrieval metrics against a labeled set of queries.
   steps:
-    - Create a test set of five queries, each paired with the exact ID of the correct document that should be retrieved.
-    - Run your retrieval system to return the top 5 document IDs for each test query.
-    - "Write functions to calculate Recall@5 and Mean Reciprocal Rank (MRR) across your test queries."
-    - Print the final metric scores to the console.
+    - Create a test set of 30 or more queries, each paired with the IDs of its relevant chunks, giving some queries two or three relevant IDs.
+    - Run your retriever and save the top 10 chunk IDs for each query.
+    - "Write functions for recall@5, hit rate@5 and mean reciprocal rank (MRR), and note where recall and hit rate differ."
+    - Change one retrieval setting, such as chunk size, and print the metrics before and after, broken down by query type.
   skills:
     - RAG
-    - Metrics
+    - retrieval metrics
     - Python
-  time: under an hour
-  stretch: Plot a graph showing how Recall changes as you increase K from 1 to 10.
+  time: an afternoon
+  stretch: "Grade relevance from 0 to 3 for a subset of queries, add nDCG@5, and plot recall as k goes from 1 to 10."
 ---
 
 Retrieval metrics measure the search half of a [RAG](./rag.md) system on its own, separate from what the model writes. You need a set of queries where you know which documents or chunks are relevant, then you run retrieval and score how many of them came back and how high they ranked.
@@ -33,7 +33,7 @@ Ranking-aware metrics tell you whether the good results come first. Mean recipro
 | MRR | How high is the first good hit? | One right answer per query |
 | nDCG@k | Is the order close to ideal? | Relevance is graded, not yes/no |
 
-These metrics are how you settle arguments. One team saw answer quality drop after changing [chunking](./chunking.md) and spent a week tweaking prompts. When they finally computed recall@5 on their [golden dataset](./golden-dataset.md), it had fallen from 82 to 64 percent: the new chunks split tables away from their headings. The prompt had never been the problem.
+These metrics are how you settle arguments. For example, imagine answer quality drops after a [chunking](./chunking.md) change and the team spends a week tweaking prompts. Computing recall@5 on the [golden dataset](./golden-dataset.md) would have shown a large drop right away, caused by new chunks that split tables away from their headings. The prompt was never the problem.
 
 Report the numbers per query type, not just on average. A [hybrid search](./hybrid-search.md) or [reranking](./reranking.md) change can raise the average while hurting identifier lookups, and the [evals](./evals.md) for answer quality should sit alongside these, not replace them.
 
