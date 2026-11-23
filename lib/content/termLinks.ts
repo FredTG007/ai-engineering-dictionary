@@ -12,6 +12,7 @@ export function slugFromHref(href: string): string | null {
   return match ? match[1] : null;
 }
 
+/** The in-app link for a term: its own static page. */
 export function termUrl(slug: string): string {
-  return `?term=${slug}`;
+  return `/term/${slug}/`;
 }

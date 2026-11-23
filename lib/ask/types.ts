@@ -19,7 +19,8 @@ export interface AskSuccess {
   answer: string;
   citations: string[];
   retrieval: AskHit[];
-  prompt: string;
+  /** Only for local debugging; the deployed API never returns the prompt. */
+  prompt?: string;
   model: string;
   remaining: number;
 }

@@ -1,0 +1,48 @@
+/**
+ * Words people type for a term that its title and description don't use:
+ * spelling variants, verbs for the noun, and slang. Indexed by keyword search
+ * only (alongside `SEARCH_HINTS`), so they work on phones where search by
+ * meaning is skipped. Never shown on the site.
+ */
+export const SEARCH_SYNONYMS: Readonly<Record<string, string>> = {
+  hallucination: "hallucinate hallucinating lying lies lie makes things up made up invents fabricates confabulation wrong answers",
+  grounding: "lying made up cite sources stick to the documents",
+  "fine-tuning": "finetune finetuning fine tune train on my data",
+  "supervised-fine-tuning": "sft finetune instruction tuning",
+  lora: "low rank adapter peft finetune",
+  qlora: "4-bit finetune peft",
+  rag: "retrieval augmented generation search my documents knowledge base",
+  "prompt-injection": "ignore previous instructions hijack",
+  jailbreak: "bypass safety dan",
+  "rate-limits": "429 too many requests throttled quota",
+  "retries-and-timeouts": "retry backoff timeout hangs",
+  "cost-tracking": "bill spend expensive budget",
+  latency: "slow lag response time p95",
+  "time-to-first-token": "ttft slow start",
+  "context-window": "token limit too long max context",
+  "context-rot": "lost in the middle long context",
+  tokens: "token count billing",
+  "llm-as-judge": "llm as a judge grader auto grading",
+  evals: "evaluation test benchmark quality",
+  "structured-output": "json schema valid json parse",
+  "tool-calling": "function calling tools api calls",
+  "vector-database": "vector db vector store pinecone pgvector qdrant",
+  embeddings: "vectors embedding model",
+  "reasoning-models": "thinking extended thinking reasoning effort o-series",
+  temperature: "randomness creativity deterministic",
+  "top-p-sampling": "nucleus sampling",
+  "prompt-caching": "cache prefix cached tokens",
+  "semantic-caching": "cache similar questions",
+  "pii-redaction": "personal data privacy gdpr mask",
+  "human-in-the-loop": "hitl approval review",
+  mcp: "model context protocol",
+  "speech-to-text": "stt transcription asr whisper",
+  "text-to-speech": "tts voice synthesis",
+  quantization: "quantize int8 int4 gguf smaller model",
+  distillation: "distill teacher student",
+  "kv-cache": "key value cache",
+  "chain-of-thought": "cot step by step think",
+  "react-pattern": "react reason act",
+  "next-token-prediction": "autocomplete predict next word",
+  "open-weight-models": "open source models llama local model",
+};

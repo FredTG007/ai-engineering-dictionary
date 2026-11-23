@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useCoarsePointer } from "@/hooks/useCoarsePointer";
 import { useSemanticSearch } from "@/hooks/useSemanticSearch";
 import { hybridHits, type ResultHit } from "@/lib/search/hybridSearch";
 import type { TermSearch } from "@/lib/search/termSearch";
@@ -10,18 +11,29 @@ import { useSlashShortcut } from "./useSlashShortcut";
 interface SearchBoxProps {
   search: TermSearch;
   onSelect: (slug: string) => void;
+  /** Called on first focus, so the full definition text can be fetched for keyword search. */
+  onActivate?: () => void;
 }
 
-export function SearchBox({ search, onSelect }: SearchBoxProps) {
+export function SearchBox({ search, onSelect, onActivate }: SearchBoxProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const { status, start, meaningSlugs } = useSemanticSearch(query);
   const hasQuery = query.trim() !== "";
   const hits = hasQuery ? hybridHits(search, query, meaningSlugs) : [];
+  const listShown = hits.length > 0;
   useSlashShortcut(inputRef);
+  /** The "/" shortcut is for keyboards; on a phone it only crowds a narrow field. */
+  const placeholder = useCoarsePointer() ? "Search terms…" : "Search terms…  /";
 
   useEffect(() => setActiveIndex(0), [query, meaningSlugs]);
+
+  const activate = () => {
+    start();
+    onActivate?.();
+  };
 
   const choose = (hit: ResultHit) => {
     onSelect(hit.slug);
@@ -42,27 +54,32 @@ export function SearchBox({ search, onSelect }: SearchBoxProps) {
   };
 
   return (
-    <div className="search" role="combobox" aria-expanded={hits.length > 0} aria-haspopup="listbox">
+    <div className="search" role="search">
       <input
         ref={inputRef}
         className="search__input"
         type="search"
-        placeholder="Search terms…  /"
+        enterKeyHint="search"
+        autoComplete="off"
+        placeholder={placeholder}
         aria-label="Search terms"
-        aria-controls="search-results"
-        aria-activedescendant={hits[activeIndex] ? `hit-${hits[activeIndex].slug}` : undefined}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={listShown}
+        aria-controls={listShown ? listId : undefined}
+        aria-activedescendant={listShown && hits[activeIndex] ? `hit-${hits[activeIndex].slug}` : undefined}
         value={query}
-        onFocus={start}
+        onFocus={activate}
         onChange={(event) => {
-          start();
+          activate();
           setQuery(event.target.value);
         }}
         onKeyDown={handleKeyDown}
       />
       {hasQuery && (
         <div className="search__dropdown">
-          {hits.length > 0 ? (
-            <ul id="search-results" className="search__results" role="listbox">
+          {listShown ? (
+            <ul id={listId} className="search__results" role="listbox" aria-label="Matching terms">
               {hits.map((hit, index) => (
                 <li
                   key={hit.slug}
@@ -85,7 +102,9 @@ export function SearchBox({ search, onSelect }: SearchBoxProps) {
               ))}
             </ul>
           ) : (
-            <p className="search__empty">No terms match “{query}”.</p>
+            <p className="search__empty" role="status">
+              No terms match “{query}”.
+            </p>
           )}
           <SearchStatus status={status} />
         </div>

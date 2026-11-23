@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import type { SheetState } from "@/lib/layout/chromeLayout";
 import { RoughUnderline } from "../sketch/RoughUnderline";
+import { SheetHandle } from "./SheetHandle";
 
 interface WelcomeCardProps {
   termCount: number;
@@ -8,10 +10,15 @@ interface WelcomeCardProps {
   firstSlug: string;
   firstTitle: string;
   onStart: (slug: string) => void;
+  /** How far up the card is where it is a bottom sheet. */
+  sheet: SheetState;
+  onSheetChange: (sheet: SheetState) => void;
   /** The Lines list, shown under the introduction. */
   lines: ReactNode;
   /** Clear-progress control under the lines list. */
   progressActions?: ReactNode;
+  /** Shown above the introduction, e.g. when a link named a term that doesn't exist. */
+  notice?: ReactNode;
   footer: ReactNode;
 }
 
@@ -22,13 +29,18 @@ export function WelcomeCard({
   firstSlug,
   firstTitle,
   onStart,
+  sheet,
+  onSheetChange,
   lines,
   progressActions,
+  notice,
   footer,
 }: WelcomeCardProps) {
   return (
     <aside className="panel panel--welcome" aria-label="Welcome">
+      <SheetHandle sheet={sheet} onChange={onSheetChange} />
       <div className="panel__scroll">
+        {notice}
         <p className="panel__eyebrow">
           {termCount} stations · {trackCount} lines
         </p>

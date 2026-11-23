@@ -29,18 +29,18 @@ test("no more than RESULT_LIMIT results come back", () => {
 });
 
 const search = createTermSearch([
-  { slug: "hallucination", title: "Hallucination", description: "Confidently wrong output.", definitionText: "Invented facts." },
-  { slug: "embeddings", title: "Embeddings", description: "Vectors for text.", definitionText: "Why does my bot need numbers." },
+  { slug: "fixture-made-up", title: "Fabrication", description: "Confidently wrong output.", definitionText: "Invented facts." },
+  { slug: "fixture-vectors", title: "Vectors", description: "Vectors for text.", definitionText: "Why does my bot need numbers." },
 ]);
 
 test("before meaning results arrive, hits are the keyword results", () => {
   const hits = hybridHits(search, "why does my bot", []);
-  assert.deepEqual(hits.map((hit) => [hit.slug, hit.foundBy]), [["embeddings", "keyword"]]);
+  assert.deepEqual(hits.map((hit) => [hit.slug, hit.foundBy]), [["fixture-vectors", "keyword"]]);
 });
 
 test("meaning-only hits carry their title and description and are marked as found by meaning", () => {
-  const [top] = hybridHits(search, "why does my bot make things up", ["hallucination"]);
-  assert.deepEqual(top, { slug: "hallucination", title: "Hallucination", description: "Confidently wrong output.", foundBy: "meaning" });
+  const [top] = hybridHits(search, "zzz qqq xxx", ["fixture-made-up"]);
+  assert.deepEqual(top, { slug: "fixture-made-up", title: "Fabrication", description: "Confidently wrong output.", foundBy: "meaning" });
 });
 
 test("a meaning slug with no matching term is skipped", () => {

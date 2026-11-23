@@ -1,8 +1,9 @@
 /// <reference lib="webworker" />
 /**
- * Search by meaning, off the main thread. Prefers self-hosted model + wasm under
- * /search-model/; if those assets are absent (lean deploy), falls back to the
- * Hugging Face CDN and the default onnxruntime wasm CDN.
+ * Search by meaning, off the main thread. Loads only the self-hosted model and
+ * wasm under /search-model/ (put there by `npm run search:assets`); it never
+ * reaches a third-party CDN. If the assets are missing, it reports "failed" and
+ * the search box carries on with keyword search.
  */
 import { env, pipeline, type FeatureExtractionPipeline } from "@huggingface/transformers";
 import { decodeEmbedding } from "@/lib/search/embeddingCodec";
@@ -29,15 +30,11 @@ async function configureAssets(): Promise<void> {
   const wasm = env.backends.onnx.wasm;
   if (!wasm) throw new Error("onnxruntime wasm backend is missing");
   wasm.numThreads = 1;
-  if (await selfHostedAssetsPresent()) {
-    env.allowRemoteModels = false;
-    env.allowLocalModels = true;
-    env.localModelPath = `/${MODEL_ASSET_DIR}/`;
-    wasm.wasmPaths = { mjs: `/${WASM_ASSET_DIR}/${WASM_FILE_STEM}.mjs`, wasm: `/${WASM_ASSET_DIR}/${WASM_FILE_STEM}.wasm` };
-    return;
-  }
-  env.allowRemoteModels = true;
-  env.allowLocalModels = false;
+  if (!(await selfHostedAssetsPresent())) throw new Error(`self-hosted model missing under /${MODEL_ASSET_DIR}/`);
+  env.allowRemoteModels = false;
+  env.allowLocalModels = true;
+  env.localModelPath = `/${MODEL_ASSET_DIR}/`;
+  wasm.wasmPaths = { mjs: `/${WASM_ASSET_DIR}/${WASM_FILE_STEM}.mjs`, wasm: `/${WASM_ASSET_DIR}/${WASM_FILE_STEM}.wasm` };
 }
 
 async function loadTermVectors(): Promise<TermVector[]> {

@@ -14,6 +14,7 @@ export function SearchStatus({ status }: { status: SemanticStatus }) {
 function statusText(status: SemanticStatus): string | null {
   switch (status.kind) {
     case "idle":
+    case "skipped":
       return null;
     case "loading":
       return "Loading search by meaning…";

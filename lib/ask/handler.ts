@@ -120,7 +120,6 @@ export async function handleAskRequest(
         answer: text,
         citations,
         retrieval,
-        prompt,
         model,
         remaining: quota.remaining,
       },

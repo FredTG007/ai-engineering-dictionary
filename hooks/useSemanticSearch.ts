@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { shouldLoadMeaningSearch } from "@/lib/search/meaningSearchPolicy";
 import type { MeaningMatch } from "@/lib/search/rankByMeaning";
 import type { MeaningQuery, SemanticWorkerEvent } from "@/lib/search/semanticWorkerProtocol";
 
 export type SemanticStatus =
   | { kind: "idle" }
+  | { kind: "skipped" }
   | { kind: "loading" }
   | { kind: "ready" }
   | { kind: "unavailable" };
@@ -32,6 +34,10 @@ export function useSemanticSearch(query: string) {
 
   const start = useCallback(() => {
     if (workerRef.current) return;
+    if (!shouldLoadMeaningSearch(deviceHints())) {
+      setStatus((current) => (current.kind === "idle" ? { kind: "skipped" } : current));
+      return;
+    }
     try {
       const worker = new Worker(new URL("../workers/semanticSearch.worker.ts", import.meta.url), { type: "module" });
       worker.onmessage = ({ data }: MessageEvent<SemanticWorkerEvent>) => handleEvent(data, setStatus, setResults);
@@ -67,4 +73,13 @@ function handleEvent(
     console.warn(`Search by meaning is off: ${event.reason}`);
     setStatus({ kind: "unavailable" });
   } else setResults({ query: event.query, matches: event.matches });
+}
+
+function deviceHints() {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  return {
+    saveData: connection?.saveData === true,
+    coarsePointer: window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(any-pointer: fine)").matches,
+    shortSide: Math.min(window.screen.width, window.screen.height),
+  };
 }

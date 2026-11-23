@@ -14,6 +14,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Draw edge to edge, so env(safe-area-inset-*) reports the notch and home indicator; the app keeps its chrome inside them (app/globals.css).
+  viewportFit: "cover",
   themeColor: "#f4eedf",
 };
 

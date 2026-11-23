@@ -24,6 +24,12 @@ __export(ask_exports, {
 });
 module.exports = __toCommonJS(ask_exports);
 
+// lib/ask/askAvailability.ts
+function askEnabled(env) {
+  return env.ASK_ENABLED === "true";
+}
+var ASK_DISABLED_RESPONSE = { ok: false, error: "Ask is not available.", code: "disabled" };
+
 // lib/ask/handler.ts
 var import_node_fs = require("node:fs");
 var import_node_path = require("node:path");
@@ -277,7 +283,6 @@ async function handleAskRequest(req, options) {
         answer: text,
         citations,
         retrieval,
-        prompt,
         model,
         remaining: quota.remaining
       },
@@ -335,6 +340,10 @@ function header(headers, name) {
 
 // api/ask.ts
 async function ask(req, res) {
+  if (!askEnabled(process.env)) {
+    res.status(404).json(ASK_DISABLED_RESPONSE);
+    return;
+  }
   const apiKey = resolveGeminiKey();
   if (!apiKey) {
     res.status(500).json({ ok: false, error: "Ask is not configured.", code: "upstream" });

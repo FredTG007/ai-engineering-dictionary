@@ -1,6 +1,7 @@
 "use client";
 
 import type { MouseEvent } from "react";
+import { termSlugFromLocation } from "@/lib/routing/termUrl";
 
 interface DefinitionBodyProps {
   html: string;
@@ -21,6 +22,9 @@ export function DefinitionBody({ html, onTermLink }: DefinitionBodyProps) {
 
 function termSlugFromClick(event: MouseEvent<HTMLDivElement>): string | null {
   const anchor = (event.target as HTMLElement).closest("a");
-  const href = anchor?.getAttribute("href") ?? "";
-  return new URLSearchParams(href.startsWith("?") ? href : "").get("term");
+  const href = anchor?.getAttribute("href");
+  if (!href) return null;
+  const url = new URL(href, window.location.href);
+  if (url.origin !== window.location.origin) return null;
+  return termSlugFromLocation(url.pathname, url.search);
 }

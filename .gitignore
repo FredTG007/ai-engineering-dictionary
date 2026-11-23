@@ -12,3 +12,6 @@ public/search-model/
 internal/build-this.raw.json
 internal/terms-brief.tsv
 scripts/shot-features.mjs
+
+# per-term definition files and search text, written by `npm run term:data`
+public/data/

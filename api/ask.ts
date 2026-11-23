@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { ASK_DISABLED_RESPONSE, askEnabled } from "../lib/ask/askAvailability";
 import { handleAskRequest } from "../lib/ask/handler";
 
 type VercelLikeRequest = IncomingMessage & {
@@ -18,6 +19,10 @@ type VercelLikeResponse = ServerResponse & {
  * static-export + functions deploy (see scripts/bundle-ask-api.ts).
  */
 export default async function ask(req: VercelLikeRequest, res: VercelLikeResponse): Promise<void> {
+  if (!askEnabled(process.env)) {
+    res.status(404).json(ASK_DISABLED_RESPONSE);
+    return;
+  }
   const apiKey = resolveGeminiKey();
   if (!apiKey) {
     res.status(500).json({ ok: false, error: "Ask is not configured.", code: "upstream" });

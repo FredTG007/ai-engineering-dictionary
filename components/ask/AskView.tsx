@@ -151,7 +151,7 @@ function HowMade({ success }: { success: AskSuccess }) {
         ))}
       </ol>
       <h3 className="ask-how__title">Final prompt</h3>
-      <pre className="ask-how__prompt">{success.prompt}</pre>
+      {success.prompt && <pre className="ask-how__prompt">{success.prompt}</pre>}
     </div>
   );
 }

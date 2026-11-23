@@ -1,28 +1,34 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { termHref, termSlugFromLocation } from "@/lib/routing/termUrl";
 
-const TERM_PARAM = "term";
-
-function readTermFromUrl(): string | null {
-  return new URLSearchParams(window.location.search).get(TERM_PARAM);
+function readSlugFromUrl(): string | null {
+  return termSlugFromLocation(window.location.pathname, window.location.search);
 }
 
 function writeTermToUrl(slug: string | null): void {
-  const url = new URL(window.location.href);
-  if (slug) url.searchParams.set(TERM_PARAM, slug);
-  else url.searchParams.delete(TERM_PARAM);
-  if (url.href !== window.location.href) window.history.pushState(null, "", url);
+  const href = termHref(slug, window.location.search);
+  const current = `${window.location.pathname}${window.location.search}`;
+  if (href !== current) window.history.pushState(null, "", href + window.location.hash);
 }
 
-/** The selected term, kept in sync with `?term=slug` and browser history. */
-export function useTermSelection(isKnownSlug: (slug: string) => boolean) {
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+/**
+ * The selected term, kept in sync with the address (`/term/<slug>/`, or the
+ * old `?term=<slug>`) and browser history. `initialSlug` is the term a static
+ * term page was built for, so its panel is in the HTML before any script runs.
+ * `missingSlug` is set when the address names a term that doesn't exist.
+ */
+export function useTermSelection(isKnownSlug: (slug: string) => boolean, initialSlug: string | null = null) {
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(initialSlug);
+  const [missingSlug, setMissingSlug] = useState<string | null>(null);
 
   useEffect(() => {
     const syncFromUrl = () => {
-      const slug = readTermFromUrl();
-      setSelectedSlug(slug && isKnownSlug(slug) ? slug : null);
+      const slug = readSlugFromUrl();
+      const known = slug !== null && isKnownSlug(slug);
+      setSelectedSlug(known ? slug : null);
+      setMissingSlug(slug !== null && !known ? slug : null);
     };
     syncFromUrl();
     window.addEventListener("popstate", syncFromUrl);
@@ -31,8 +37,11 @@ export function useTermSelection(isKnownSlug: (slug: string) => boolean) {
 
   const selectTerm = useCallback((slug: string | null) => {
     setSelectedSlug(slug);
+    setMissingSlug(null);
     writeTermToUrl(slug);
   }, []);
 
-  return { selectedSlug, selectTerm };
+  const dismissMissing = useCallback(() => setMissingSlug(null), []);
+
+  return { selectedSlug, missingSlug, selectTerm, dismissMissing };
 }
