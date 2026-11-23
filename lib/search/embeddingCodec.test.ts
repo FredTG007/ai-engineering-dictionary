@@ -16,7 +16,7 @@ test("the largest component keeps its exact value", () => {
 });
 
 test("encoding stores one byte per dimension as base64", () => {
-  const encoded = encodeEmbedding(new Array(384).fill(0.05));
+  const encoded = encodeEmbedding(Array.from({ length: 384 }, () => 0.05));
   assert.equal(atob(encoded.values).length, 384);
 });
 

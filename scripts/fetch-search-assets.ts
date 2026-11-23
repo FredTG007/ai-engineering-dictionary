@@ -3,6 +3,7 @@
  * so the browser never loads them from a third-party CDN. Idempotent: files that are
  * already in place are left alone, and downloads land under a temporary name first.
  */
+import { build } from "esbuild";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -20,6 +21,17 @@ async function main(): Promise<void> {
   for (const file of MODEL_FILES) await downloadIfMissing(modelFileUrl(file), path.join(modelDir, file));
   const wasmSourceDir = onnxRuntimeDistDir();
   for (const file of WASM_FILES) copyIfChanged(path.join(wasmSourceDir, file), path.join(PUBLIC_DIR, WASM_ASSET_DIR, file));
+  // A browser Worker needs executable JavaScript, including its bare imports.
+  await build({
+    entryPoints: ["workers/semanticSearch.worker.ts"],
+    outfile: path.join(PUBLIC_DIR, MODEL_ASSET_DIR, "worker.js"),
+    platform: "browser",
+    format: "esm",
+    target: "es2022",
+    bundle: true,
+    minify: true,
+    alias: { "onnxruntime-web/webgpu": path.join(wasmSourceDir, "ort.wasm.min.mjs") },
+  });
   console.log(`✓ search model and wasm are in public/${MODEL_ASSET_DIR}/`);
 }
 

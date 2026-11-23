@@ -19,7 +19,8 @@
     "ask:corpus": "tsx scripts/build-ask-corpus.ts",
     "ask:bundle": "tsx scripts/build-ask-corpus.ts && tsx scripts/bundle-ask-api.ts",
     "ask:dev": "tsx scripts/ask-dev-server.ts",
-    "term:data": "tsx scripts/build-term-data.ts"
+    "term:data": "tsx scripts/build-term-data.ts",
+    "lint": "oxlint --deny-warnings app components hooks lib scripts workers api/ask.ts next.config.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
@@ -43,6 +44,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "esbuild": "^0.25.0",
+    "oxlint": "^1.95.0",
     "playwright": "^1.64.1",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"

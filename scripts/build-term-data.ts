@@ -12,7 +12,6 @@ const PUBLIC_DIR = path.join(process.cwd(), "public");
 function main(): void {
   const { terms } = loadSiteData();
   const dir = path.join(PUBLIC_DIR, TERM_DATA_DIR);
-  fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   for (const term of terms) {
     const body: TermBody = { definitionHtml: term.definitionHtml };

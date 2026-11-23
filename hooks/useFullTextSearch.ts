@@ -22,8 +22,11 @@ export function useFullTextSearch(terms: PublishedTerm[]) {
     if (requested.current) return;
     requested.current = true;
     fetch(`/${SEARCH_TEXT_FILE}`)
-      .then((response) => (response.ok ? (response.json() as Promise<SearchText>) : null))
-      .then((loaded) => loaded && setText(loaded))
+      .then((response) => {
+        if (!response.ok) throw new Error(`Search text: HTTP ${response.status}`);
+        return response.json() as Promise<SearchText>;
+      })
+      .then(setText)
       .catch(() => {
         requested.current = false;
       });

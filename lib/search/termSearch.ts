@@ -79,7 +79,7 @@ function aliasesFor(slug: string): string {
 }
 
 function tokenize(text: string): string[] {
-  return text.split(/[\s.,;:!?()"“”'‘’/\-]+/).filter(Boolean);
+  return text.split(/[\s.,;:!?()"“”'‘’/-]+/).filter(Boolean);
 }
 
 /** Pure: a title or query reduced to its meaningful words, for spotting an exact title match. */

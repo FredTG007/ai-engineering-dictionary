@@ -19,7 +19,13 @@ export function meaningWeightFor(query: string): number {
 
 /** Keyword and meaning rankings (slugs, best first) fused into what the search box shows. */
 export function combineSearchResults(query: string, keywordSlugs: string[], meaningSlugs: string[]): FusedResult[] {
-  return fuseRankings({ keyword: keywordSlugs, meaning: meaningSlugs }, { meaningWeight: meaningWeightFor(query) }).slice(0, RESULT_LIMIT);
+  const fused = fuseRankings({ keyword: keywordSlugs, meaning: meaningSlugs }, { meaningWeight: meaningWeightFor(query) });
+  // Agreement can bury a strong hit unique to one index. Keep both first choices in the first three.
+  for (const slug of [meaningSlugs[0], keywordSlugs[0]]) {
+    const index = fused.findIndex((hit) => hit.slug === slug);
+    if (index >= 3) fused.splice(2, 0, ...fused.splice(index, 1));
+  }
+  return fused.slice(0, RESULT_LIMIT);
 }
 
 export interface ResultHit extends SearchHit {

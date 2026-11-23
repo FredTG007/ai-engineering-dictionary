@@ -39,7 +39,7 @@ export function useSemanticSearch(query: string) {
       return;
     }
     try {
-      const worker = new Worker(new URL("../workers/semanticSearch.worker.ts", import.meta.url), { type: "module" });
+      const worker = new Worker("/search-model/worker.js", { type: "module" });
       worker.onmessage = ({ data }: MessageEvent<SemanticWorkerEvent>) => handleEvent(data, setStatus, setResults);
       worker.onerror = () => setStatus({ kind: "unavailable" });
       workerRef.current = worker;
@@ -49,7 +49,10 @@ export function useSemanticSearch(query: string) {
     }
   }, []);
 
-  useEffect(() => () => workerRef.current?.terminate(), []);
+  useEffect(() => () => {
+    workerRef.current?.terminate();
+    workerRef.current = null;
+  }, []);
 
   useEffect(() => {
     if (status.kind !== "ready" || !trimmedQuery) return;
