@@ -1461,6 +1461,8 @@ kbd {
   .app button, .app select, .share-actions__btn, .search__hit { min-height: 44px; min-width: 44px; }
 }
 @media (max-width: 360px) {
+  .brand__title { font-size: .74rem; }
+  .view-toggle { padding-inline: 4px; font-size: .82rem; }
   .map3d__tours { gap: 5px; }
   .map3d__tilt { padding-inline: 5px; }
   .map3d__tilt-glyph { display: none; }
