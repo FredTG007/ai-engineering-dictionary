@@ -10,7 +10,7 @@ export function DifficultyBadge({ difficulty }: { difficulty: Difficulty }) {
           <span key={dot} className="difficulty__dot" data-filled={dot <= DOTS[difficulty]} />
         ))}
       </span>
-      {difficulty}
+      <span className="difficulty__label">{difficulty}</span>
     </span>
   );
 }
