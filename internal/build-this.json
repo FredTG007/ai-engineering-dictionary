@@ -1193,7 +1193,7 @@
     "steps": [
       "Install Ollama (or llama.cpp if you want more control) on your machine.",
       "Pull a current small instruct model from the Ollama library, such as Gemma 3 4B, Qwen3 4B or Llama 3.2 3B.",
-      "Write a short Python script that sends prompts to the local endpoint at localhost:11434.",
+      "Write a short Python script that sends prompts to the local endpoint on port 11434.",
       "Compute tokens per second from the eval_count and eval_duration fields in each response."
     ],
     "skills": [

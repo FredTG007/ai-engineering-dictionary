@@ -12,8 +12,14 @@ test("without SITE_URL a Vercel preview uses its own URL", () => {
   assert.equal(siteUrl({ VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "prod.example.com", VERCEL_URL: "abc.vercel.app" }).href, "https://prod.example.com/");
 });
 
-test("a local build falls back to localhost", () => {
+test("a production build without any URL set uses the launch address, never localhost", () => {
+  assert.equal(siteUrl({ NODE_ENV: "production" }).href, "https://ai-engineering-dictionary.vercel.app/");
+  assert.equal(siteUrl({ NODE_ENV: "production", SITE_URL: "https://dict.example.com" }).href, "https://dict.example.com/");
+});
+
+test("only the dev server falls back to localhost", () => {
   assert.equal(siteUrl({}).origin, "http://localhost:3000");
+  assert.equal(siteUrl({ NODE_ENV: "development" }).origin, "http://localhost:3000");
 });
 
 test("term titles and card images are per term", () => {
