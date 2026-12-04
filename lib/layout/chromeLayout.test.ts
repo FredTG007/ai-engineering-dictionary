@@ -71,6 +71,12 @@ test("an expanded sheet is taller than a peek on every phone and fills the space
   }
 });
 
+test("with no button row over it, as on the 2D map, an expanded sheet meets the band on every phone", () => {
+  for (const phone of PHONES) {
+    assert.equal(sheetHeight(phone, "expanded", false), phone.height - 158, "keep in step with the 2D --sheet-height in app/globals.css");
+  }
+});
+
 test("an expanded sheet never stands lower than a peek, even on a very short screen", () => {
   assert.equal(sheetHeight({ width: 300, height: 330 }, "expanded"), SHEET_PEEK_HEIGHT);
 });

@@ -87,10 +87,15 @@ export function layoutMode({ width, height }: Size): LayoutMode {
   return height >= width ? "sheet" : "side";
 }
 
-/** Pure: how tall the bottom sheet stands in each of its states. Expanded, it stops short of the header, the band and the button row, with no unused strip. */
-export function sheetHeight(view: Size, sheet: SheetState): number {
+/**
+ * Pure: how tall the bottom sheet stands in each of its states. Expanded, it
+ * stops short of the header, the band and the button row, with no unused
+ * strip. Only the 3D map has a button row over the sheet; the 2D map passes
+ * `hasDock: false` and its sheet rises to meet the band.
+ */
+export function sheetHeight(view: Size, sheet: SheetState, hasDock = true): number {
   if (sheet === "peek") return SHEET_PEEK_HEIGHT;
-  const chromeAbove = SHEET_HEADER_HEIGHT + SHEET_BAND_HEIGHT + dockHeight(view, sheet);
+  const chromeAbove = SHEET_HEADER_HEIGHT + SHEET_BAND_HEIGHT + (hasDock ? dockHeight(view, sheet) : 0);
   return Math.max(SHEET_PEEK_HEIGHT, view.height - chromeAbove);
 }
 

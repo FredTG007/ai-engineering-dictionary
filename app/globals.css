@@ -1141,6 +1141,8 @@ kbd {
   /* The grid keeps search on a full row, even on a 320px screen. */
   .app { --sheet-height: 192px; --band-top: calc(var(--edge-gap) + 2 * var(--tap) + 12px); }
   .app[data-sheet="expanded"] { --sheet-height: max(192px, calc(100% - 216px)); }
+  /* The 2D map has no row of buttons over the sheet, so its sheet rises to meet the band. */
+  .app[data-view="map"][data-sheet="expanded"] { --sheet-height: max(192px, calc(100% - 158px)); }
   .header {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto var(--tap) var(--tap);
