@@ -88,10 +88,9 @@ export function SearchBox({ search, onSelect, onActivate }: SearchBoxProps) {
                   aria-selected={index === activeIndex}
                   className="search__hit"
                   onMouseEnter={() => setActiveIndex(index)}
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                    choose(hit);
-                  }}
+                  // Keeps the caret in the field while the pointer is down; the tap or click that follows does the choosing.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => choose(hit)}
                 >
                   <span className="search__hit-title">
                     {hit.title}
