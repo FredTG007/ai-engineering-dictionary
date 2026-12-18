@@ -62,9 +62,9 @@ const SHEET_DOCK_GAP = 8;
 const SHEET_BOTTOM_ROW_HEIGHT = SHEET_DOCK_GAP + TAP + 6;
 /** A peek holds a title of up to two lines, a two-line blurb, Read more and Listen. */
 export const SHEET_PEEK_HEIGHT = 192;
-/** Short phones give the tour row to the reader when the sheet is open. */
-function dockHeight(view: Size, sheet: SheetState): number {
-  return sheet === "expanded" && view.height < 600 ? 0 : SHEET_BOTTOM_ROW_HEIGHT;
+/** The tour row gives its place to the reader while the sheet is expanded. */
+function dockHeight(sheet: SheetState): number {
+  return sheet === "expanded" ? 0 : SHEET_BOTTOM_ROW_HEIGHT;
 }
 
 /**
@@ -89,14 +89,12 @@ export function layoutMode({ width, height }: Size): LayoutMode {
 
 /**
  * Pure: how tall the bottom sheet stands in each of its states. Expanded, it
- * stops short of the header, the band and the button row, with no unused
- * strip. Only the 3D map has a button row over the sheet; the 2D map passes
- * `hasDock: false` and its sheet rises to meet the band.
+ * rises to meet the band under the header, in 2D and 3D alike: the 3D map's
+ * tour row hides until the sheet folds back to a peek.
  */
-export function sheetHeight(view: Size, sheet: SheetState, hasDock = true): number {
+export function sheetHeight(view: Size, sheet: SheetState): number {
   if (sheet === "peek") return SHEET_PEEK_HEIGHT;
-  const chromeAbove = SHEET_HEADER_HEIGHT + SHEET_BAND_HEIGHT + (hasDock ? dockHeight(view, sheet) : 0);
-  return Math.max(SHEET_PEEK_HEIGHT, view.height - chromeAbove);
+  return Math.max(SHEET_PEEK_HEIGHT, view.height - SHEET_HEADER_HEIGHT - SHEET_BAND_HEIGHT);
 }
 
 /**
@@ -111,7 +109,7 @@ export function overlayInsets(view: Size, chrome: Chrome): Insets {
     case "side":
       return { top: SIDE_HEADER_HEIGHT, right: sidePanelWidth(view) + 3 * COMPACT_GAP + TAP, bottom: Math.max(SIDE_BOTTOM_ROW_HEIGHT, hintFoot(COMPACT_GAP, chrome.hintRise)), left: 0 };
     case "sheet":
-      return { top: SHEET_HEADER_HEIGHT + SHEET_BAND_HEIGHT, right: 0, bottom: sheetHeight(view, chrome.sheet) + sheetFoot(view, chrome), left: 0 };
+      return { top: SHEET_HEADER_HEIGHT + SHEET_BAND_HEIGHT, right: 0, bottom: sheetHeight(view, chrome.sheet) + sheetFoot(chrome), left: 0 };
   }
 }
 
@@ -148,8 +146,8 @@ function wideFoot({ termOpen, hintRise: rise }: Chrome): number {
 }
 
 /** Over a sheet the hint stacks above the button row; an expanded sheet leaves no room for it, so it steps aside until the sheet folds. */
-function sheetFoot(view: Size, { sheet, hintRise: rise }: Chrome): number {
-  return Math.max(dockHeight(view, sheet), sheet === "peek" ? hintFoot(SHEET_DOCK_GAP, rise) : 0);
+function sheetFoot({ sheet, hintRise: rise }: Chrome): number {
+  return Math.max(dockHeight(sheet), sheet === "peek" ? hintFoot(SHEET_DOCK_GAP, rise) : 0);
 }
 
 /** The strip along the foot of the map up to just above the hint's top, given the gap under the dock; nothing once the hint has gone. */

@@ -51,9 +51,7 @@ export function useSheetDrag(sheet: SheetState, onChange: (sheet: SheetState) =>
     if (!current.moved && !isDrag(upward)) return;
     current.moved = true;
     const view = { width: window.innerWidth, height: window.innerHeight };
-    /** Only the 3D map keeps a row of buttons over the sheet. */
-    const hasDock = current.frame.dataset.view === "3d";
-    const height = draggedSheetHeight(current.startHeight, upward, sheetHeight(view, "peek"), sheetHeight(view, "expanded", hasDock));
+    const height = draggedSheetHeight(current.startHeight, upward, sheetHeight(view, "peek"), sheetHeight(view, "expanded"));
     current.frame.setAttribute(DRAGGING_ATTRIBUTE, "true");
     current.frame.style.setProperty(HEIGHT_PROPERTY, `${height}px`);
   };

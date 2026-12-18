@@ -35,7 +35,7 @@ const MIN_TAP = 44;
 const SETTLE_MS = 2500;
 const SHEET_MS = 500;
 /** Mirrors lib/layout/chromeLayout.ts, so a stylesheet that drifts from it fails here. */
-const SHEET = { peekHeight: 192, expandedTop: 216, bandBottom: 158, buttonRow: 58 };
+const SHEET = { peekHeight: 192, expandedTop: 158, bandBottom: 158, buttonRow: 58 };
 /** The longest names in the dictionary, which a peek must show whole. */
 const LONG_TITLES = {
   rag: "RAG (Retrieval-Augmented Generation)",

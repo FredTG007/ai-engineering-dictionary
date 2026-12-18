@@ -64,6 +64,8 @@
   /* The side of a round button, and the least height of any other control: both grow to a thumb's width where fingers do the pointing. */
   --tap: 34px;
   --tap-min: 0px;
+  /* The side of a zoom button: round and thumb-sized on every screen. */
+  --zoom-tap: 44px;
   --radius: 3px;
   /* Paper grain: SVG fractal noise inlined as a data URI. */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.3 0 0 0 0 0.22 0 0 0 0.11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -147,6 +149,9 @@ kbd {
   white-space: nowrap;
 }
 .ink-button--danger { border-color: #a33; color: #a33; }
+/* The zoom buttons are round and of one size, not ovals stretched to the widest label. */
+.zoom-controls .ink-button { flex: none; width: var(--zoom-tap); min-width: 0; height: var(--zoom-tap); padding: 0 2px; }
+.zoom-controls .ink-button--label { font-size: 0.72rem; line-height: 1; white-space: normal; }
 [data-palette="night"] .ink-button--danger { border-color: #e88; color: #e88; }
 
 /* ---------- App frame ---------- */
@@ -262,6 +267,7 @@ kbd {
   bottom: var(--edge-gap);
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 6px;
   z-index: 10;
 }
@@ -806,7 +812,7 @@ kbd {
 .map3d__dock {
   position: absolute;
   left: var(--edge-gap);
-  right: calc(var(--panel-width) + 2 * var(--edge-gap) + var(--tap) + 12px);
+  right: calc(var(--panel-width) + 2 * var(--edge-gap) + var(--zoom-tap) + 12px);
   bottom: var(--edge-gap);
   display: flex;
   flex-wrap: wrap-reverse;
@@ -1140,9 +1146,9 @@ kbd {
 @media (max-width: 860px) and (orientation: portrait) {
   /* The grid keeps search on a full row, even on a 320px screen. */
   .app { --sheet-height: 192px; --band-top: calc(var(--edge-gap) + 2 * var(--tap) + 12px); }
-  .app[data-sheet="expanded"] { --sheet-height: max(192px, calc(100% - 216px)); }
-  /* The 2D map has no row of buttons over the sheet, so its sheet rises to meet the band. */
-  .app[data-view="map"][data-sheet="expanded"] { --sheet-height: max(192px, calc(100% - 158px)); }
+  /* An expanded sheet is for reading: it rises to meet the band, and the 3D map's tour row steps aside until it folds to a peek. */
+  .app[data-sheet="expanded"] { --sheet-height: max(192px, calc(100% - 158px)); }
+  .app[data-sheet="expanded"] .map3d__tours { display: none; }
   .header {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto var(--tap) var(--tap);
@@ -1189,7 +1195,6 @@ kbd {
     top: var(--band-top); bottom: auto; right: var(--edge-gap); flex-direction: row;
   }
   .map > .zoom-controls .zoom-controls__fit { display: none; }
-  .map > .zoom-controls .ink-button--label { width: var(--tap); white-space: normal; line-height: 1; padding: 0 2px; }
   .map3d__view-controls {
     top: var(--band-top);
     right: var(--edge-gap);
@@ -1319,9 +1324,6 @@ kbd {
   .curriculum-nav__hint { flex: none; font-size: 1rem; font-style: normal; }
   .curriculum-nav__word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .curriculum-nav__title { min-width: 0; overflow: hidden; font-size: 0.9rem; white-space: nowrap; text-overflow: ellipsis; }
-  /* The zoom column is four round buttons of one size, not ovals stretched to the widest label. */
-  .zoom-controls { align-items: center; }
-  .zoom-controls .ink-button--label { width: var(--tap); padding: 0 2px; font-size: 0.72rem; line-height: 1; white-space: normal; }
 }
 
 /* A phone on its side has no room for the difficulty's word beside the counter and the close button; the dots still say it, and the word stays for screen readers. */
@@ -1492,6 +1494,5 @@ kbd {
   .tour-bar__start { padding-inline: 6px; }
 }
 @media (max-width: 860px) and (orientation: portrait) and (max-height: 599px) {
-  .app[data-sheet="expanded"] { --sheet-height: max(192px, calc(100% - 158px)); }
-  .app[data-sheet="expanded"] .map3d__tours, .move-hint { display: none; }
+  .move-hint { display: none; }
 }
