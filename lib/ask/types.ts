@@ -28,7 +28,7 @@ export interface AskSuccess {
 export interface AskFailure {
   ok: false;
   error: string;
-  code: "bad_request" | "rate_limited" | "quota" | "upstream" | "off_topic";
+  code: "bad_request" | "rate_limited" | "daily_cap" | "quota" | "upstream" | "off_topic";
   remaining?: number;
 }
 

@@ -65,6 +65,9 @@ var MAX_HITS = 6;
 var MIN_HITS = 1;
 var DAILY_QUESTION_LIMIT = 10;
 var GEMINI_MODEL = "gemini-3.5-flash-lite";
+var IP_RATE_LIMIT = 10;
+var IP_RATE_WINDOW_MS = 15 * 60 * 1e3;
+var DEFAULT_DAILY_REQUEST_CAP = 200;
 
 // lib/ask/callGemini.ts
 async function callGemini(options) {
@@ -97,6 +100,108 @@ async function callGemini(options) {
     throw err;
   }
   return { text: text.trim(), model };
+}
+
+// lib/ask/clientIp.ts
+var UNKNOWN_CLIENT = "unknown";
+function clientIp(headers, remoteAddress) {
+  const candidates = [first(headers["x-real-ip"]), first(headers["x-vercel-forwarded-for"]), first(headers["x-forwarded-for"]), remoteAddress];
+  for (const candidate of candidates) {
+    const ip = candidate?.split(",")[0].trim();
+    if (ip) return ip.toLowerCase();
+  }
+  return UNKNOWN_CLIENT;
+}
+function first(value) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+// lib/ask/dailyCap.ts
+var DAY_MS = 24 * 60 * 60 * 1e3;
+function dailyCapFromEnv(env) {
+  const raw = env.ASK_DAILY_LIMIT?.trim();
+  if (!raw || !/^\d+$/.test(raw)) return DEFAULT_DAILY_REQUEST_CAP;
+  return Number(raw);
+}
+var DailyCap = class {
+  constructor(limit) {
+    this.limit = limit;
+    this.day = "";
+    this.count = 0;
+  }
+  /** Counts one question at time `now` (epoch ms) if the day's cap allows it. */
+  consume(now) {
+    const today = new Date(now).toISOString().slice(0, 10);
+    if (today !== this.day) {
+      this.day = today;
+      this.count = 0;
+    }
+    if (this.count >= this.limit) {
+      return { allowed: false, remaining: 0, retryAfterSeconds: secondsUntilNextUtcDay(now) };
+    }
+    this.count += 1;
+    return { allowed: true, remaining: this.limit - this.count, retryAfterSeconds: 0 };
+  }
+};
+function secondsUntilNextUtcDay(now) {
+  return Math.max(1, Math.ceil((DAY_MS - now % DAY_MS) / 1e3));
+}
+
+// lib/ask/slidingWindow.ts
+var DEFAULT_MAX_KEYS = 5e3;
+var SlidingWindowLimiter = class {
+  constructor({ limit, windowMs, maxKeys = DEFAULT_MAX_KEYS }) {
+    this.hits = /* @__PURE__ */ new Map();
+    this.limit = limit;
+    this.windowMs = windowMs;
+    this.maxKeys = maxKeys;
+  }
+  /** Counts one request for `key` at time `now` (epoch ms) if it is allowed. Refused requests are not counted. */
+  consume(key, now) {
+    const recent = (this.hits.get(key) ?? []).filter((time) => now - time < this.windowMs);
+    if (recent.length >= this.limit) {
+      this.remember(key, recent);
+      const freesAt = recent[recent.length - this.limit] + this.windowMs;
+      return { allowed: false, remaining: 0, retryAfterSeconds: Math.max(1, Math.ceil((freesAt - now) / 1e3)) };
+    }
+    recent.push(now);
+    this.remember(key, recent);
+    this.evict(now);
+    return { allowed: true, remaining: this.limit - recent.length, retryAfterSeconds: 0 };
+  }
+  /** How many keys are being tracked. */
+  get size() {
+    return this.hits.size;
+  }
+  /** Re-inserts the key so the map's order runs from least to most recently seen. */
+  remember(key, times) {
+    this.hits.delete(key);
+    this.hits.set(key, times);
+  }
+  /** Over capacity: forget keys whose requests have all aged out, then the least recently seen. */
+  evict(now) {
+    if (this.hits.size <= this.maxKeys) return;
+    for (const [key, times] of this.hits) {
+      if (now - times[times.length - 1] >= this.windowMs) this.hits.delete(key);
+    }
+    for (const key of this.hits.keys()) {
+      if (this.hits.size <= this.maxKeys) return;
+      this.hits.delete(key);
+    }
+  }
+};
+
+// lib/ask/guards.ts
+function createAskGuards(env) {
+  return {
+    ipLimiter: new SlidingWindowLimiter({ limit: IP_RATE_LIMIT, windowMs: IP_RATE_WINDOW_MS }),
+    dailyCap: new DailyCap(dailyCapFromEnv(env))
+  };
+}
+var processGuards = null;
+function sharedAskGuards() {
+  processGuards ??= createAskGuards(process.env);
+  return processGuards;
 }
 
 // lib/ask/resolveHits.ts
@@ -216,6 +321,8 @@ function corpusCandidates() {
   return paths;
 }
 async function handleAskRequest(req, options) {
+  const guards = options.guards ?? sharedAskGuards();
+  const now = options.now ?? /* @__PURE__ */ new Date();
   if (req.method === "OPTIONS") {
     return { status: 204, body: { ok: true, service: "ask" }, headers: corsHeaders() };
   }
@@ -225,6 +332,10 @@ async function handleAskRequest(req, options) {
   if (req.method !== "POST") {
     return json(405, { ok: false, error: "Use POST.", code: "bad_request" });
   }
+  const ipLimit = guards.ipLimiter.consume(clientIp(req.headers, req.remoteAddress), now.getTime());
+  if (!ipLimit.allowed) {
+    return tooManyRequests("Too many questions from this address. Try again in a few minutes.", "rate_limited", ipLimit.retryAfterSeconds);
+  }
   let parsed;
   try {
     parsed = parseAskRequest(req.body);
@@ -232,7 +343,7 @@ async function handleAskRequest(req, options) {
     return json(400, { ok: false, error: error instanceof Error ? error.message : "bad request", code: "bad_request" });
   }
   const cookieHeader = header(req.headers, "cookie");
-  const quota = consumeAskQuota({ cookieHeader, secret: options.signingSecret });
+  const quota = consumeAskQuota({ cookieHeader, secret: options.signingSecret, now });
   const setCookie = `${rateLimitCookieName()}=${quota.cookieValue}; Path=/; HttpOnly; SameSite=Lax; Max-Age=172800`;
   if (!quota.allowed) {
     return json(
@@ -259,6 +370,10 @@ async function handleAskRequest(req, options) {
       },
       setCookie
     );
+  }
+  const dailyCap = guards.dailyCap.consume(now.getTime());
+  if (!dailyCap.allowed) {
+    return tooManyRequests("Ask has answered its limit of questions for today. Try again tomorrow.", "daily_cap", dailyCap.retryAfterSeconds);
   }
   const prompt = buildAskPrompt(parsed.question, retrieval);
   try {
@@ -324,6 +439,10 @@ function json(status, body, setCookie) {
     }
   };
 }
+function tooManyRequests(error, code, retryAfterSeconds) {
+  const result = json(429, { ok: false, error, code });
+  return { ...result, headers: { ...result.headers, "Retry-After": String(retryAfterSeconds) } };
+}
 function corsHeaders() {
   return {
     "Access-Control-Allow-Origin": "*",
@@ -355,7 +474,7 @@ async function ask(req, res) {
     body = await readJsonBody(req);
   }
   const result = await handleAskRequest(
-    { method: req.method, headers: req.headers, body },
+    { method: req.method, headers: req.headers, body, remoteAddress: req.socket?.remoteAddress },
     { apiKey, signingSecret }
   );
   for (const [key, value] of Object.entries(result.headers ?? {})) res.setHeader(key, value);

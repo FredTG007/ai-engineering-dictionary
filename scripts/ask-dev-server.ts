@@ -21,7 +21,7 @@ createServer(async (req, res) => {
   }
   const body = req.method === "POST" ? await readBody(req) : undefined;
   const result = await handleAskRequest(
-    { method: req.method, headers: req.headers, body },
+    { method: req.method, headers: req.headers, body, remoteAddress: req.socket.remoteAddress },
     { apiKey, signingSecret },
   );
   const headers = { "content-type": "application/json", ...result.headers };

@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildAskPrompt, isOffTopicReply } from "./buildAskPrompt";
 import { callGemini } from "./callGemini";
+import { clientIp } from "./clientIp";
 import type { AskCorpusFile } from "./corpusTypes";
+import { sharedAskGuards, type AskGuards } from "./guards";
 import { resolveAskHits } from "./resolveHits";
 import { consumeAskQuota, rateLimitCookieName } from "./rateLimit";
 import type { AskResponse } from "./types";
@@ -12,6 +14,18 @@ export interface AskHttpRequest {
   method?: string;
   headers: Record<string, string | string[] | undefined>;
   body: unknown;
+  /** The socket's peer address, used when no proxy header names the client. */
+  remoteAddress?: string;
+}
+
+export interface AskHandlerOptions {
+  apiKey: string;
+  signingSecret: string;
+  corpus?: AskCorpusFile;
+  fetchImpl?: typeof fetch;
+  /** Rate limiter and daily cap; defaults to the ones shared across this process. */
+  guards?: AskGuards;
+  now?: Date;
 }
 
 export interface AskHttpResult {
@@ -47,8 +61,10 @@ function corpusCandidates(): string[] {
 /** Pure-ish HTTP handler shared by Vercel and the local dev server. */
 export async function handleAskRequest(
   req: AskHttpRequest,
-  options: { apiKey: string; signingSecret: string; corpus?: AskCorpusFile; fetchImpl?: typeof fetch },
+  options: AskHandlerOptions,
 ): Promise<AskHttpResult> {
+  const guards = options.guards ?? sharedAskGuards();
+  const now = options.now ?? new Date();
   if (req.method === "OPTIONS") {
     return { status: 204, body: { ok: true, service: "ask" }, headers: corsHeaders() };
   }
@@ -59,6 +75,12 @@ export async function handleAskRequest(
     return json(405, { ok: false, error: "Use POST.", code: "bad_request" });
   }
 
+  // Every POST counts against its address, valid or not, so malformed floods are throttled too.
+  const ipLimit = guards.ipLimiter.consume(clientIp(req.headers, req.remoteAddress), now.getTime());
+  if (!ipLimit.allowed) {
+    return tooManyRequests("Too many questions from this address. Try again in a few minutes.", "rate_limited", ipLimit.retryAfterSeconds);
+  }
+
   let parsed;
   try {
     parsed = parseAskRequest(req.body);
@@ -67,7 +89,7 @@ export async function handleAskRequest(
   }
 
   const cookieHeader = header(req.headers, "cookie");
-  const quota = consumeAskQuota({ cookieHeader, secret: options.signingSecret });
+  const quota = consumeAskQuota({ cookieHeader, secret: options.signingSecret, now });
   const setCookie = `${rateLimitCookieName()}=${quota.cookieValue}; Path=/; HttpOnly; SameSite=Lax; Max-Age=172800`;
   if (!quota.allowed) {
     return json(
@@ -95,6 +117,12 @@ export async function handleAskRequest(
       },
       setCookie,
     );
+  }
+
+  // Counted last, so the cap measures questions that actually reach the model.
+  const dailyCap = guards.dailyCap.consume(now.getTime());
+  if (!dailyCap.allowed) {
+    return tooManyRequests("Ask has answered its limit of questions for today. Try again tomorrow.", "daily_cap", dailyCap.retryAfterSeconds);
   }
 
   const prompt = buildAskPrompt(parsed.question, retrieval);
@@ -161,6 +189,11 @@ function json(status: number, body: AskResponse, setCookie?: string): AskHttpRes
       ...(setCookie ? { "Set-Cookie": setCookie } : {}),
     },
   };
+}
+
+function tooManyRequests(error: string, code: "rate_limited" | "daily_cap", retryAfterSeconds: number): AskHttpResult {
+  const result = json(429, { ok: false, error, code });
+  return { ...result, headers: { ...result.headers, "Retry-After": String(retryAfterSeconds) } };
 }
 
 function corsHeaders(): Record<string, string> {

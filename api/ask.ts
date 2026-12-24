@@ -34,7 +34,7 @@ export default async function ask(req: VercelLikeRequest, res: VercelLikeRespons
     body = await readJsonBody(req);
   }
   const result = await handleAskRequest(
-    { method: req.method, headers: req.headers as Record<string, string | string[] | undefined>, body },
+    { method: req.method, headers: req.headers as Record<string, string | string[] | undefined>, body, remoteAddress: req.socket?.remoteAddress },
     { apiKey, signingSecret },
   );
   for (const [key, value] of Object.entries(result.headers ?? {})) res.setHeader(key, value);
