@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import type { ReactNode } from "react";
 import { SHARE_IMAGE, SITE_AUTHOR, SITE_DESCRIPTION, SITE_NAME, X_HANDLE, siteUrl } from "@/lib/seo/siteMeta";
 import { DEFAULT_PALETTE_ID, paletteBootScript } from "@/lib/theme/palettes";
@@ -38,7 +39,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {preloadFonts.map((href) => <link key={href} rel="preload" as="font" type="font/woff2" href={href} crossOrigin="anonymous" />)}
         <script dangerouslySetInnerHTML={{ __html: paletteBootScript() }} />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        {/* Vercel Web Analytics: cookieless page views, loaded from /_vercel/insights on the deployed site only. */}
+        <Analytics />
+      </body>
     </html>
   );
 }
