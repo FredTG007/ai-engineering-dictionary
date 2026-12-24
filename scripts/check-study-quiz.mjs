@@ -18,8 +18,8 @@ const PALETTES = ["paper", "kraft", "night"];
 const LINE = { id: "rag", name: "RAG", colour: [0x27, 0x63, 0xb0], stops: 23 };
 const INTENT = "https://x.com/intent/post";
 const SITE = "https://ai-engineering-dictionary.vercel.app";
-/** Vercel serves this script on the deployed site only; here it is answered with an empty one. */
-const ANALYTICS_SCRIPT = "**/_vercel/insights/script.js";
+/** Vercel serves this script on the deployed site; the local server in the harness answers it with an empty one. */
+const ANALYTICS_SCRIPT = "/_vercel/insights/script.js";
 const NOISE = [/GPU stall due to ReadPixels/, /GL_CLOSE_PATH_NV/];
 const shotDir = process.argv[2];
 
@@ -41,9 +41,8 @@ async function openPage(browser, base, screenName, path, storage = {}) {
     if (!["error", "warning"].includes(message.type()) || NOISE.some((pattern) => pattern.test(message.text()))) return;
     problems.push(`${message.type()}: ${message.text()}`);
   });
-  await page.route(ANALYTICS_SCRIPT, (route) => {
-    analyticsRequests.push(route.request().url());
-    return route.fulfill({ contentType: "text/javascript", body: "" });
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === ANALYTICS_SCRIPT) analyticsRequests.push(request.url());
   });
   await page.goto(new URL(path, base).href);
   return { page, context, problems, analyticsRequests };

@@ -18,6 +18,8 @@ const { chromium, devices } = await import("playwright").catch(() => import(proc
 const SOFTWARE_WEBGL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
 /** Headless Chromium draws WebGL in software; these are its performance notes, not faults. */
 const EXPECTED_NOISE = [/GPU stall due to ReadPixels/, /GL_CLOSE_PATH_NV/];
+/** Vercel serves the Web Analytics script itself on the deployed site; a local copy of `out/` answers with an empty one so it is not a missing file. */
+const VERCEL_ANALYTICS_SCRIPT = "/_vercel/insights/script.js";
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".mp3": "audio/mpeg", ".svg": "image/svg+xml", ".woff": "font/woff", ".woff2": "font/woff2", ".png": "image/png", ".txt": "text/plain" };
 
 const phone = (descriptor, width, height) => ({ viewport: { width, height }, userAgent: devices[descriptor].userAgent, isMobile: true, hasTouch: true });
@@ -49,6 +51,10 @@ export async function startServer() {
   if (!existsSync(join(OUT_DIR, "index.html"))) throw new Error("out/index.html is missing: run `npm run build` first");
   const server = createServer((request, response) => {
     const path = normalize(decodeURIComponent(new URL(request.url, "http://localhost").pathname));
+    if (path === VERCEL_ANALYTICS_SCRIPT) {
+      response.writeHead(200, { "content-type": "text/javascript", "content-length": 0 }).end();
+      return;
+    }
     const file = join(OUT_DIR, path.endsWith("/") ? join(path, "index.html") : path);
     if (!file.startsWith(OUT_DIR) || !existsSync(file) || !statSync(file).isFile()) {
       response.writeHead(404).end("not found");
